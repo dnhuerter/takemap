@@ -122,7 +122,7 @@ await page.locator('#archive').click();await shot('drawer');
 if(width>670){
   const diffs=await page.evaluate(()=>{
     const top=s=>document.querySelector(s).getBoundingClientRect().top;
-    return [['.left header','.drawer-head'],['.intro','#drawer h2'],['.intro i','#drawer h2 i'],['.chooser','#projects']].map(([a,b])=>Math.abs(top(a)-top(b)));
+    return [['.left header','.drawer-head'],['.intro','#drawer h2'],['.intro h1>span:last-child>span','#drawer h2 span'],['.chooser','#projects']].map(([a,b])=>Math.abs(top(a)-top(b)));
   });
   assert(diffs.every(d=>d<1),'alignment '+diffs);
 }
@@ -156,7 +156,6 @@ await shot('undo');
 const undo=await page.locator('#projectUndo').boundingBox();
 assert(undo.x>=0&&undo.x+undo.width<=width,'undo fits');
 assert(Math.abs(undo.x+undo.width/2-width/2)<1,'undo centred');
-assert(await page.evaluate(()=>getComputedStyle(document.querySelector('#undoRemove i')).fontFamily.includes('Italic')));
 await page.locator('#undoRemove').click();
 assert(await page.locator('#projectUndo').isHidden());
 assert.equal(await page.locator('.project').count(),9);

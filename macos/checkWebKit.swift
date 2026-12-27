@@ -26,8 +26,8 @@ final class Checker: NSObject,WKNavigationDelegate {
         await wait(350);
         document.getAnimations().forEach(a=>a.finish());
         const delta=(a,b)=>Math.abs(get(a).getBoundingClientRect().top-get(b).getBoundingClientRect().top);
-        const report=()=>['#start','.left','#photo','#drawer','.intro','#drawer h2','.chooser','#projects','.intro i','#drawer h2 i'].map(s=>[s,get(s).getBoundingClientRect().y,get(s).getBoundingClientRect().height,getComputedStyle(get(s)).transform].join(' ')).join(' / ');
-        if(delta('.intro','#drawer h2')>1||delta('.chooser','#projects')>1||delta('.intro i','#drawer h2 i')>1)throw Error(report());
+        const report=()=>['#start','.left','#photo','#drawer','.intro','#drawer h2','.chooser','#projects','.intro h1>span:last-child>span','#drawer h2 span'].map(s=>[s,get(s).getBoundingClientRect().y,get(s).getBoundingClientRect().height,getComputedStyle(get(s)).transform].join(' ')).join(' / ');
+        if(delta('.intro','#drawer h2')>1||delta('.chooser','#projects')>1||delta('.intro h1>span:last-child>span','#drawer h2 span')>1)throw Error(report());
         const panel=get('#drawer');
         const left=get('.intro').getBoundingClientRect().top;
         if(getComputedStyle(get('.left')).visibility!=='hidden'||panel.getBoundingClientRect().width<innerWidth-1)throw Error('list has the page');

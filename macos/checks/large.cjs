@@ -59,7 +59,7 @@ await page.evaluate(()=>{
  window.accept('data',window.harbour);
 });
 const visible=()=>page.locator('.episode-row:visible').evaluateAll(l=>l.map(r=>r.children[0].textContent+' '+r.children[1].textContent));
-assert.deepEqual(await visible(),['01 Harbour 1','02 Harbour 2']);
+assert.deepEqual(await visible(),['1 Harbour 1','2 Harbour 2']);
 assert.equal(await page.locator('#total').textContent(),'2 folders.');
 assert(await page.locator('#basis').isVisible());
 // Numbered files without a date are no timeline.
@@ -103,9 +103,9 @@ assert.equal(await page.locator('#episodeTitle').textContent(),'Script 2');
 await page.keyboard.press('Escape');
 await page.evaluate(()=>window.accept('data',{...window.harbour,indexed:true}));
 assert(await page.locator('#transcribe').isHidden());
-assert.equal(await page.locator('.moment .day').first().textContent(),'FILES 1–4');
+assert.equal(await page.locator('.moment .day').first().textContent(),'Files 1–4');
 await page.locator('.period').first().click();
-assert.deepEqual(await visible(),['01 Harbour 1']);
+assert.deepEqual(await visible(),['1 Harbour 1']);
 assert(await page.locator('#rows details').isHidden());
 assert.deepEqual(errors,[]);
 }finally{await browser.close()}

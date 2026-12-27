@@ -20,12 +20,6 @@ function element(tag,text,cls){
   const n=document.createElement(tag); if(cls)n.className=cls;
   if(text!==undefined)n.textContent=text; return n;
 }
-// The last word in italics is the house style, from the start page to the smallest heading.
-function accented(node,text){
-  const [,start,last]=/^(.*\s)?(\S+)\s*$/s.exec(text)||[,'',text];
-  node.replaceChildren(start||'',element('i',last));
-  return node;
-}
 function notice(text,timeout=0){
   clearTimeout(messageTimer);
   byId('driveError').hidden=true;
@@ -206,7 +200,7 @@ function showTimeline(offset){
     const head=element('div',undefined,'range-nav');
     const back=element('button','← '+(ranges.at(-2)?.title||'Full timeline'));
     back.onclick=backRange;
-    head.append(back,element('span',level.title+' · '+level.items.length+' recordings','mono'));
+    head.append(back,element('span',level.title+' · '+level.items.length+' recordings','label'));
     rail.before(head);
   }
   if(compact)rail.classList.add('compact');
@@ -253,8 +247,8 @@ function strands(data,dates){
     const pic=svg('svg',{viewBox:'0 0 222 '+H,'aria-hidden':'true',preserveAspectRatio:'none'});
     pic.append(svg('path',{d:'M0 17V'+(H-15),style:'stroke:var(--line)','stroke-width':.85}));
 
-    pic.append(svg('text',{x:14,y:30,class:'day'},(r.title||day(r.date)).toUpperCase()));
-    if(item.classList.contains('latest'))pic.append(svg('text',{x:203,y:30,class:'day','text-anchor':'end'},'LATEST'));
+    pic.append(svg('text',{x:14,y:30,class:'day'},r.title||day(r.date)));
+    if(item.classList.contains('latest'))pic.append(svg('text',{x:203,y:30,class:'day','text-anchor':'end'},'Latest'));
     const stroke=svg('g');
     for(let k=0;k<8;k++){
       const end=y+sign*k*.87;
@@ -264,7 +258,7 @@ function strands(data,dates){
     stroke.append(svg('circle',{cx:16,cy:base,r:4.1,fill:'currentColor'}));
     pic.append(stroke);
     pic.append(svg('text',{x:203,y:y+(sign<0?-18:34),'text-anchor':'end',class:'take'},label));
-    pic.append(svg('text',{x:203,y:y+(sign<0?-40:54),'text-anchor':'end',class:'length'},fmt(r.seconds).toUpperCase()));
+    pic.append(svg('text',{x:203,y:y+(sign<0?-40:54),'text-anchor':'end',class:'length'},fmt(r.seconds)));
     item.append(pic);rail.append(item);
   });
   const today=element('div',undefined,'today');
@@ -384,7 +378,7 @@ function windowed(levels,points,seconds,start){
 }
 function heading(text,side,alert){
   const row=element('div',undefined,'part-head');
-  row.append(accented(element('h3'),text));
+  row.append(element('h3',text));
   if(side)row.append(element('span',side,alert?'accent':''));
   return row;
 }
@@ -485,7 +479,7 @@ function openEpisode(row,track,origin){
   episode.scrollTop=0;
   byId('all').lastChild.textContent=current.title;
   byId('episodeMeta').textContent=[row.code,day(track?.date||row.date)].filter(t=>t&&t!=='–').join(' · ');
-  accented(byId('episodeTitle'),row.name);
+  byId('episodeTitle').textContent=row.name;
   fillFile();
   requestDetails();
 }
@@ -575,7 +569,7 @@ function drawFiles(info){
       const list=element('ul');
       list.setAttribute('aria-label',group);
       groups.set(group,list);
-      if(area===recordings)area.append(element('h4',group,'group-name mono'));
+      if(area===recordings)area.append(element('h4',group,'group-name'));
       area.append(list);
     }
     counts.set(area,counts.get(area)+1);
@@ -892,7 +886,7 @@ function drawTracks(){
   const {row,track}=opened,area=byId('lanes'),head=heading('Tracks');
   area.replaceChildren(head);
   if(!track?.seconds){area.append(element('p',track?'The duration is unknown.':'No recording yet.','quiet'));return}
-  const info=detailOf(track),{tracks,base,length,full}=sessionAxis(track,info),[from,to]=opened.zoom||[0,full],scale=element('div',undefined,'scale mono');
+  const info=detailOf(track),{tracks,base,length,full}=sessionAxis(track,info),[from,to]=opened.zoom||[0,full],scale=element('div',undefined,'scale');
   if(info.playable&&current.indexed){
     const take=/^Take \d+/.exec(takeName(track))?.[0],count=tracks.filter(t=>!t.other).length,number=count+(count===1?' track':' tracks');
     const save=element('button','Export '+(!take?number:take+(count>1?', '+number:''))+' (AAF) ↗');
@@ -928,7 +922,7 @@ function drawTracks(){
       }
     }
     if(sound){
-      const mute=element('button','M','mute mono');
+      const mute=element('button','M','mute');
       mute.title='Mute this track';
       mute.setAttribute('aria-label','Mute '+name);
       mute.setAttribute('aria-pressed',opened.muted.has(sound));
@@ -1135,10 +1129,10 @@ function render(data){
   heading.children[0].textContent=documents||unassigned?'Group':noun;
   heading.children[4].textContent=unit==='episode'||unit==='group'||documents?'Status':'Files';
   for(const [i,row] of main.entries()){
-    row.marker=unit==='group'?(row.kind||'group'):String(row.number||i+1).padStart(2,'0');
+    row.marker=unit==='group'?(row.kind||'group'):String(row.number||i+1);
   }
   byId('mode').textContent=data.cached?'Saved view':data.indexed?'Project overview':'Folder preview';
-  accented(byId('title'),data.title);
+  byId('title').textContent=data.title;
   byId('total').textContent=count+' '+plural+'.';
   byId('stamp').textContent='Updated   '+data.stamp;
   byId('tracks').textContent=data.tracks+(data.tracks===1?' recording':' recordings')+' · '+fmt(data.rows.reduce((a,b)=>a+b.seconds,0));
@@ -1369,7 +1363,7 @@ function showFolderHint(){
   notice('');
   const hint=byId('folderHint');
   void hint.offsetWidth;
-  hint.append('Choose a ',element('i','folder first.'));
+  hint.append('Choose a folder first.');
   messageTimer=setTimeout(()=>hint.replaceChildren(),2600);
 }
 byId('cancelScan').onclick=()=>send('cancel');
