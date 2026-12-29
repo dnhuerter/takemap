@@ -609,7 +609,7 @@ def subject_line(subject: str) -> str:
 
 
 def send_email(subject: str, body: str, picture: bytes | None = None, html_body: str | None = None,
-               to: str | None = None, *, chart: bytes | None = None,
+               to: str | None = None, *,
                message_id: str | None = None) -> bool:
     to = to or EMAIL_RECEIVER
     if not (SMTP_SERVER and EMAIL_SENDER and EMAIL_PASSWORD and to):
@@ -626,9 +626,8 @@ def send_email(subject: str, body: str, picture: bytes | None = None, html_body:
     html_body = html_body or plain_html(body)  # no mail as a bare text dump
     if html_body:  # same text in the look of the timeline page, with the picture inline
         msg.add_alternative(html_body, subtype="html")
-        for cid, data in (("timeline", picture), ("distribution", chart)):
-            if data:
-                msg.get_payload()[1].add_related(data, "image", "png", cid=f"<{cid}>")
+        if picture:
+            msg.get_payload()[1].add_related(picture, "image", "png", cid="<timeline>")
     accepted = False
     try:
         with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT, timeout=60) as smtp:
@@ -650,21 +649,20 @@ def send_email(subject: str, body: str, picture: bytes | None = None, html_body:
     return accepted
 
 
-def send_or_keep(subject: str, body: str, picture: bytes | None = None, html_body: str | None = None,
-                 chart: bytes | None = None) -> None:
+def send_or_keep(subject: str, body: str, picture: bytes | None = None, html_body: str | None = None) -> None:
     """Send a mail that is only written once. If the server is unreachable, keep it for the next run."""
-    if send_email(subject, body, picture, html_body, chart=chart) or not (EMAIL_SENDER and EMAIL_PASSWORD and EMAIL_RECEIVER):
+    if send_email(subject, body, picture, html_body) or not (EMAIL_SENDER and EMAIL_PASSWORD and EMAIL_RECEIVER):
         return
     pack = lambda data: base64.b64encode(data).decode() if data else None  # noqa: E731
     atomic_text(CACHE_DIR / "mail-outbox" / f"{time.time_ns()}.json", json.dumps(
-        {"subject": subject, "body": body, "picture": pack(picture), "html": html_body, "chart": pack(chart)}))
+        {"subject": subject, "body": body, "picture": pack(picture), "html": html_body}))
 
 
 def resend_mails() -> None:
     for path in sorted((CACHE_DIR / "mail-outbox").glob("*.json")):
         mail = json.loads(path.read_text(encoding="utf-8"))
-        picture, chart = (base64.b64decode(mail[k]) if mail[k] else None for k in ("picture", "chart"))
-        if not send_email(mail["subject"].replace("[avmapper]", "[takemap]"), mail["body"], picture, mail["html"], chart=chart):
+        picture = base64.b64decode(mail["picture"]) if mail["picture"] else None
+        if not send_email(mail["subject"].replace("[avmapper]", "[takemap]"), mail["body"], picture, mail["html"]):
             return
         path.unlink()
 
@@ -729,23 +727,23 @@ def upload_dates(archive: dict, items: list[dict]) -> bool:
     return changed
 
 
-def mail_graphics(archive: dict, new: list[str]) -> tuple[bytes | None, bytes | None]:
+def mail_graphics(archive: dict, new: list[str]) -> bytes | None:
     """Render a project-specific snapshot without transcripts, names or paths."""
     fields = ("session", "recorded_at", "kind", "duration_s", "device", "source_app", "source", "outdoors")
     fresh = set(new)
     snapshot = {str(i): {k: track.get(k) for k in fields} for i, track in enumerate(archive.values())}
     ids = [str(i) for i, key in enumerate(archive) if key in fresh]
     with tempfile.TemporaryDirectory() as tmp:
-        index, image, chart = (Path(tmp) / name for name in ("data.json", "timeline.png", "chart.png"))
+        index, image = Path(tmp) / "data.json", Path(tmp) / "timeline.png"
         try:
             index.write_text(json.dumps(snapshot), encoding="utf-8")
             subprocess.run([str(ANALYSIS_PYTHON), "-I", str(BASE_DIR / "timeline.py"), "png", str(index), str(image), *ids],
-                           env={**os.environ, "AVMAPPER_CHART_OUT": str(chart), "AVMAPPER_MAIL_LANG": LANG},
+                           env={**os.environ, "AVMAPPER_MAIL_LANG": LANG},
                            check=True, capture_output=True, timeout=120)
-            return (image.read_bytes() if image.exists() else None, chart.read_bytes() if chart.exists() else None)
+            return image.read_bytes() if image.exists() else None
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             warn("no update graphics", exc)
-            return None, None
+            return None
 
 
 def notify_new_recordings(processed: list[dict], archive: dict | None = None, project: dict | None = None,
@@ -785,13 +783,9 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
     store = questions.load(CACHE_DIR)
     counts = questions.counts(processed, store, missing + sum(len((p.get("plan") or {}).get("missing") or []) for p in processed))
     url = "" if SHARED_FOLDER_ID or not EMAIL_PASSWORD else pages.link(TIMELINE, TIMELINE_PORT)  # on this Mac only, so never for customers
-    rows = timeline.distribution(archive, LANG)
     body += f"\n{status_text(figures, project or {}, date.today())}\n"
-    if rows:
-        caption = "Dateilaufzeit" if LANG == "de" else "File duration"
-        body += caption + ": " + ", ".join(f"{r['label']} {timeline.minutes(r['seconds'])} min" for r in rows) + "\n"
     body += f"{url}\n\n{search.FOOTER}\n"
-    picture, chart = mail_graphics(archive, [str(p["original"]) for p in processed])
+    picture = mail_graphics(archive, [str(p["original"]) for p in processed])
     title = headline(figures["sessions"], new)
     # the check list right under the headline: at most three questions, the rest waits silently in .cache/questions.json
     checklist = questions.checklist_text(checks or [], counts, archive, LANG)
@@ -799,9 +793,8 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
     html_text = "\n\n――――――――――\n\n".join(parts) + "\n\n" + status_text(figures, project or {}, date.today(), archive=False)
     html_body = mail_html(title, html_text, figures, url, bool(picture), lang=LANG,
                           extra=questions.checklist_html(checks or [], counts, archive, LANG),
-                          summary=update_summary([k for k, _, _ in new], len(processed), LANG),
-                          rows=rows, chart=bool(chart))
-    send_or_keep(subject(shown), body, picture, html_body, chart=chart)
+                          summary=update_summary([k for k, _, _ in new], len(processed), LANG))
+    send_or_keep(subject(shown), body, picture, html_body)
 
 
 def notify_feedback_email(episode_name: str, entries: list[dict]) -> None:

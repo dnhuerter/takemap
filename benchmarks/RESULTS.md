@@ -1,4 +1,4 @@
-# Benchmark results (2026-12-25)
+# Benchmark results (2026-12-29)
 
 | Area | Case | Result |
 |---|---|---|
@@ -48,6 +48,7 @@
 | Project list | Audio Files → Audio Files | pass |
 | Project list | Harbour/Guests → Guests | pass |
 | Multitrack bleed | Tr1 8 dB into Tr2 → bleed; Tr2 25 dB into Tr1 → clean | pass |
+| Microphones from Logic | 2 takes with 2 microphones → 2 sessions, a copy stays out | pass |
 | Project documents | Folge_12.txt → script | pass |
 | Project documents | Produktionsplan.csv → plan | pass |
 | Project documents | ideas.md → outline | pass |
@@ -71,4 +72,4 @@
 | Device type and plan | Interview 2.2.26.wav from a voice_memo → Handy | pass |
 | Audio | skipped (ffmpeg, speech synthesizer or .venv-analysis missing) | skip |
 
-**67 / 67 passed**
+**68 / 68 passed**

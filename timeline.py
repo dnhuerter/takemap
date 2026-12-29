@@ -63,7 +63,7 @@ def html(archive: dict, plan=()) -> str:
     return PAGE.replace("${KEYS}", keys).replace("/*DATA*/[]", data).replace("/*PLAN*/[]", json.dumps(list(plan))).replace("/*STOP*/[]", json.dumps(sorted(STOP), ensure_ascii=False)).replace("/*STAMP*/", datetime.now().strftime("%Y-%m-%d %H:%M"))
 
 
-# Pitch v3, pages 8–10. Order, labels and colours are shared by the chart and its HTML key.
+# Pitch v3, pages 8–10. Order, labels and colours are used by timeline.distribution (Mac app).
 PAPER, INK, RED = "#F3F0E7", "#161614", "#BE2616"
 CATEGORIES = {
     "interview": ("#FF563B", "Interview", "Interview"),
@@ -113,83 +113,6 @@ def _canvas(width, height, background):
     ax = fig.add_axes([0, 0, 1, 1], xlim=(0, width), ylim=(height, 0))
     ax.set_axis_off()
     return fig, ax
-
-
-def chart_png(rows: list[dict], out: str, lang: str = "en") -> None:
-    """Three rings from the pitch. Small slices also have a full-size, colour-keyed HTML label."""
-    from matplotlib.colors import to_rgb
-    from matplotlib.font_manager import FontProperties
-    from matplotlib.patches import Wedge
-    total = sum(row["seconds"] for row in rows)
-    if not total:
-        return
-    fig, ax = _canvas(660, 660, INK)
-    ax.invert_yaxis()
-    centre = (330, 330)
-
-    def sector(start, length, radius, width, colour, tint=0):
-        face = tuple(c + (1 - c) * tint for c in to_rgb(colour))
-        ax.add_patch(Wedge(centre, radius, 90 - start - length, 90 - start, width=width,
-                           facecolor=face, edgecolor=INK, linewidth=min(2.4, length * 1.4)))
-
-    external = []
-    angle = 0
-    for row in rows:
-        sweep = 360 * row["seconds"] / total
-        colour = row["colour"]
-        sector(angle, sweep, 240, 145, colour)
-        cursor = angle
-        for i, files in enumerate(row["devices"]):
-            sector(cursor, 360 * sum(files) / total, 277, 37, colour, .15 + .08 * (i % 2))
-            for j, seconds in enumerate(files):
-                part = 360 * seconds / total
-                sector(cursor, part, 319, 42, colour, .32 + .1 * (j % 2))
-                # Each outer segment is one file. Leave narrow segments uncluttered.
-                value = minutes(seconds)
-                if part >= 3 * len(value) + 3:
-                    theta = math.radians(cursor + part / 2)
-                    ax.text(330 + 298 * math.sin(theta), 330 + 298 * math.cos(theta), value,
-                            fontsize=20, family="monospace", color=INK, ha="center", va="center")
-                cursor += part
-        a = angle + sweep / 2
-        rad = math.radians(a)
-        x, y = 330 + 168 * math.sin(rad), 330 + 168 * math.cos(rad)
-        # Check all four corners of a horizontal label against its sector.
-        label = row["label"]
-        width = fig.canvas.get_renderer().get_text_width_height_descent(label, FontProperties(size=20), False)[0] / 2
-
-        def fits(cx, cy):
-            corners = [(cx + dx - 330, cy + dy - 330)
-                       for dx in (-width / 2 - 3, width / 2 + 3) for dy in (-13, 13)]
-            return all(97 < math.hypot(u, v) < 238 and
-                       abs((math.degrees(math.atan2(u, v)) - a + 180) % 360 - 180) < sweep / 2
-                       for u, v in corners)
-        offsets = (0, -6, 6, -12, 12, -18, 18, -24, 24)
-        spot = next(((x + dx, y + dy) for dx in offsets for dy in offsets if fits(x + dx, y + dy)), None)
-        if spot:
-            x, y = spot
-            ax.text(x, y, label, color=PAPER if colour == "#766F65" else INK, ha="center", va="center", fontsize=20)
-        else:
-            external.append((rad, label))
-        angle += sweep
-    # Keep narrow labels outside the data. Fan neighbouring callouts into separate rows.
-    for side in (-1, 1):
-        labels = sorted((math.cos(r), math.sin(r), name) for r, name in external
-                        if (1 if math.sin(r) >= 0 else -1) == side)
-        last = -32
-        for i, (cy, sx, name) in enumerate(labels):
-            ty = min(max(last + 37, 330 + 337 * cy), 678 - 37 * (len(labels) - i - 1))
-            last = ty
-            edge = math.sqrt(max(0, 331 ** 2 - (ty - 330) ** 2))
-            tx = 330 + side * max(75, 12 + edge)
-            ax.plot([330 + 319 * sx, 330 + 330 * sx, tx], [330 + 319 * cy, 330 + 330 * cy, ty], lw=1.6, color=PAPER, clip_on=False)
-            ax.text(tx + side * 8, ty, name, fontsize=20, va="center", color=PAPER,
-                    ha="left" if side == 1 else "right")
-    caption = "DATEI-MIN." if lang == "de" else "FILE MIN."
-    main = minutes(total)
-    ax.text(330, 340, main, va="center", fontsize=min(59, 228 / len(main)), color=PAPER, ha="center")
-    ax.text(330, 290, caption, va="center", fontsize=17, family="monospace", color="#C9C6BB", ha="center")
-    fig.savefig(out, format="png", bbox_inches="tight", pad_inches=.06)
 
 
 def _strand(ax, start, axis, end, y, colour, width):
@@ -380,8 +303,6 @@ if __name__ == "__main__" and sys.argv[1:2] == ["png"]:
     with open(sys.argv[2], encoding="utf-8") as f:
         archive = json.load(f)
     png(archive, sys.argv[4:], sys.argv[3], lang=lang)
-    if chart := os.environ.get("AVMAPPER_CHART_OUT"):
-        chart_png(distribution(archive, lang), chart, lang)
 elif __name__ == "__main__":  # rebuild the page from the local archive index
     cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
     with open(os.path.join(cache, "archive_index.json"), encoding="utf-8") as f:
