@@ -228,6 +228,8 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             guard id.range(of:"^[0-9a-f]{16}$",options:.regularExpression) != nil,
                   let paths=prefs.stringArray(forKey:"last"),paths.count==1 else{return}
             exportAAF(id,paths[0])
+        case let choice where choice.hasPrefix("open:file:"):
+            openDocument(String(choice.dropFirst(10)))
         case let choice where choice.hasPrefix("open:"):
             let id=String(choice.dropFirst(5))
             guard id.range(of:"^[A-Za-z0-9_-]{10,256}$",options:.regularExpression) != nil,
@@ -453,6 +455,26 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             guard ok,let state=state,!self.transcribing.contains(last) else{return}
             self.transcriptions[last]=state
             if self.prefs.stringArray(forKey:"last")==last {self.emit("transcription",self.transcription(last))}
+        }
+    }
+    // A document of the open project in its own app. Only documents, and only from the project's folder.
+    func openDocument(_ name:String){
+        guard var folders=prefs.stringArray(forKey:"last"),let first=folders.first else{return}
+        if folders.count==1 {  // sorted in the background: only the index knows the folders
+            let file=URL(fileURLWithPath:first).appendingPathComponent("finished.json")
+            let saved=(try? Data(contentsOf:file)).flatMap{ try? JSONSerialization.jsonObject(with:$0) } as? [String:Any]
+            folders=["documents","recordings"].compactMap{ saved?[$0] as? String }
+        }
+        guard let folder=folders.first(where:{ !$0.hasPrefix("drive:") }) else{
+            emit("error","The folder of this document is not known. Refresh the project.")
+            return
+        }
+        let root=URL(fileURLWithPath:folder,isDirectory:true).resolvingSymlinksInPath()
+        let file=root.appendingPathComponent(name).resolvingSymlinksInPath()
+        let kinds=["docx","txt","doc","pages","gdoc","md","rtf","pdf","odt","csv","tsv","xlsx","xls","numbers","ods"]
+        guard file.path.hasPrefix(root.path+"/"),kinds.contains(file.pathExtension.lowercased()) else{return}
+        if !FileManager.default.fileExists(atPath:file.path) || !NSWorkspace.shared.open(file) {
+            emit("error","The document could not be opened. Is the drive connected?")
         }
     }
     // Waveform, facts and transcript of one recording. Read on request and never saved.

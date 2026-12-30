@@ -451,6 +451,7 @@ button.script-name:hover{color:var(--red)!important}
   #episodeContent{flex:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none;
     grid-template-areas:"stage stage" "heads lanes" "facts transcript" "files transcript"}
   #episodeContent::before,#episodeContent::after{display:none}
+  #episodeContent hr{margin-right:0}
   #wave{min-height:250px}
   .lines{min-height:260px}
 }
@@ -459,7 +460,7 @@ button.script-name:hover{color:var(--red)!important}
   #board header{flex-wrap:wrap;gap:4px 14px;padding-block:12px}
   #episode header{flex-shrink:0}
   #crumb{order:1;flex-basis:100%;flex-wrap:wrap;gap:4px 14px}
-  #episodeContent hr{grid-area:heads;margin-right:0}
+  #episodeContent hr{grid-area:heads}
   .track-head{display:block}
   #episodeContent{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "heads" "lanes" "transcript" "facts" "files"}
   .lines{flex:none;max-height:60vh}

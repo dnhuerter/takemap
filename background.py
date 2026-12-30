@@ -231,10 +231,13 @@ def status(recordings: Path, documents: Path) -> dict:
         items = read_json(FOLDERS / key / "drive_folder.json", {}).get("recordings", [])
     else:
         items = recordings_in(recordings, FOLDERS / key) or []  # unplugged: total 0
-    return {"active": (AGENTS / f"com.avmapper.folder.{key}.plist").exists(), "total": len(items),
+    active = (AGENTS / f"com.avmapper.folder.{key}.plist").exists()
+    return {"active": active, "total": len(items),
             "done": (done := transcribed(FOLDERS / key, items)), "cache": str(FOLDERS / key), **pace(FOLDERS / key, items),
             # from Drive, each recording is transcribed and checked in one go
-            "step": step(FOLDERS / key, items) if done == len(items) or not drive_id(recordings) else {},
+            # and a finished folder has no step left, its log still ends with the last one
+            "step": step(FOLDERS / key, items) if (active or not (FOLDERS / key / "finished.json").exists())
+            and (done == len(items) or not drive_id(recordings)) else {},
             "indexed": (FOLDERS / key / "archive_index.json").exists()}
 
 

@@ -198,8 +198,10 @@ class BackgroundTest(unittest.TestCase):
         self.assertEqual((state["active"], state["indexed"], state["done"], state["total"]), (True, False, 0, 2))
         self.runs(["a.wav", "b.wav"])
         (self.cache / "archive_index.json").write_text("{}")
-        state = background.status(self.project, self.project)
+        with mock.patch.object(background, "step", return_value={"name": "sound"}):  # what the end of the log still says
+            state = background.status(self.project, self.project)
         self.assertEqual((state["active"], state["indexed"], state["done"], state["total"]), (False, True, 2, 2))
+        self.assertEqual(state["step"], {})
 
     def test_stop_ends_the_job_for_good(self):
         with mock.patch.object(background.subprocess, "run") as launchctl:

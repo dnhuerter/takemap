@@ -225,12 +225,15 @@ assert(await page.locator('#listing').evaluate(l=>l.inert));
 assert.equal(await page.locator('#episodeTitle').textContent(),'Second attempt');
 await page.locator('.part.active .envelope').waitFor();
 assert.equal(await page.locator('#transcript .line').count(),3);
+assert.match(await page.locator('#files .file').first().textContent(),/^Script: A longer version/);
 await page.locator('#files .file').first().click();
 assert.equal(await page.evaluate(()=>window.openedDocument),'open:SampleScript123');
 await page.getByRole('button',{name:/Export 1 track \(AAF\)/}).click();
 await page.getByText('AAF saved, 2 tracks in sync. Some positions are only estimated by clock.').waitFor();
 if(width>670){
   const tops=await page.evaluate(()=>['#heads .file.head','#lanes .track:not(.script)'].map(s=>[...document.querySelectorAll(s)].map(n=>[n.getBoundingClientRect().top,n.getBoundingClientRect().height].map(Math.round))));
+  const top=s=>page.locator(s).evaluate(n=>n.getBoundingClientRect().top);
+  assert(await top('#episodeContent hr')<=await top('#heads')&&await top('#episodeContent hr')<=await top('#lanes'),'guide line above files and tracks');
   assert.equal(tops[0].length,1);
   assert.deepEqual(tops[0],tops[1],'files level with their lanes');
 }

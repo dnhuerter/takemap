@@ -239,6 +239,25 @@ def test_plans_name_the_episodes_they_date():
     assert snapshot.plan_days(project) == {"Other.csv": {"2026-11-10"}}
 
 
+def test_related_files_are_listed_and_open(tmp_path):
+    import snapshot
+    documents, cache = tmp_path / "Documents", tmp_path / "index"
+    documents.mkdir()
+    cache.mkdir()
+    names = ["S1E2 Sea draft.docx", "S1E2 Sea.docx", "S1E2 Notes.pdf", "Plan.xlsx", "S1E3 Land.docx"]
+    for name in names[:4]:
+        (documents / name).touch()
+    kinds = ["script", "script", "other", "plan", "script"]
+    (cache / "archive_index.json").write_text(json.dumps({"/r/S1E2.wav": {"recorded_at": "2026-03-05T10:00:00"}}))
+    (cache / "project_index.json").write_text(json.dumps({
+        "documents": [{"name": n, "kind": k} for n, k in zip(names, kinds)], "plan": [{"date": "2026-03-05"}]}))
+    (cache / "finished.json").write_text(json.dumps({"documents": str(documents), "recordings": "/r"}))
+    sea, land = snapshot.saved(cache)["rows"]
+    assert (sea["documents"], sea["papers"], sea["plans"]) == (["S1E2 Sea.docx", "S1E2 Sea draft.docx"], ["S1E2 Notes.pdf"], ["Plan.xlsx"])
+    assert sea["links"] == {n: "file:" + n for n in names[:4]}
+    assert land["links"] == {}  # the file is gone, so there is nothing to open
+
+
 def test_cut_deadline_and_document_links(tmp_path):
     from datetime import date
 
