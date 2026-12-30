@@ -85,3 +85,9 @@ def test_the_voice_detector_hears_faint_bleed_louder(monkeypatch):
     monkeypatch.setattr(whisper, "silero", Detector)
     whisper.voice(np.repeat(np.array([0.001, 0.5], np.float32), whisper.STEP))
     assert [round(float(x), 3) for x in heard] == [0.01, 1.0]
+
+
+def test_text_from_a_tiny_last_window_is_made_up():
+    said = [{"seek": 0, "text": "Real."}, {"seek": 2900, "text": "Also real."}, {"seek": 5950, "text": "Made up, made up, made up."}]
+    assert whisper.without_leftover(said, 60.0) == said[:2]
+    assert whisper.without_leftover(said[:1], 0.8) == said[:1]  # a recording of one word

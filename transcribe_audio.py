@@ -34,7 +34,9 @@ def answer(audio_path: str, model_repo: str) -> dict:
         spoken, problem = [(0.0, length)], repr(exc)
     said = []
     if spoken:
-        said = put_back(mlx_whisper.transcribe(cut(audio, spoken), path_or_hf_repo=model_repo, word_timestamps=True)["segments"], spoken)
+        sound = cut(audio, spoken)
+        result = mlx_whisper.transcribe(sound, path_or_hf_repo=model_repo, word_timestamps=True)
+        said = put_back(without_leftover(result["segments"], len(sound) / RATE), spoken)
     # Transcribed, and nobody speaks: not the same as no transcript.
     silence = {"start": 0.0, "end": length, "text": "", "no_speech_prob": 1.0, "words": []}
     return {"segments": said or [silence], "pauses_kept": problem}
@@ -101,6 +103,11 @@ def cut(audio, spoken: list[tuple[float, float]]):
     import numpy as np
     sound = [audio[round(a * RATE):round(b * RATE)] for a, b in spoken]
     return np.concatenate([part * min(LOUDER, PEAK / max(float(np.abs(part).max()), 1e-6)) for part in sound])
+
+
+def without_leftover(segments: list[dict], length: float) -> list[dict]:
+    """Whisper reads windows of 30 s. If less than a second is left for the last one, it makes up text there."""
+    return [s for s in segments if not s["seek"] or length - s["seek"] / 100 >= 1]  # seek: start of the window in 10 ms
 
 
 def put_back(segments: list[dict], spoken: list[tuple[float, float]]) -> list[dict]:
