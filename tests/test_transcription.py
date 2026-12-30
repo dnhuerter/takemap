@@ -58,7 +58,8 @@ def test_times_return_to_the_recording_and_no_segment_spans_a_pause():
     words = [{"start": 0.5, "end": 1.0, "word": " Before"}, {"start": 1.2, "end": 1.6, "word": " it."},
              {"start": 2.5, "end": 2.9, "word": " After."}]
     out = whisper.put_back([{"start": 0.5, "end": 2.9, "text": " Before it. After.", "words": words},
-                            {"start": 3.0, "end": 9.0, "text": " No words", "no_speech_prob": 0.2}], [(10.0, 12.0), (600.0, 603.0)])
+                            {"start": 3.0, "end": 9.0, "text": " No words", "no_speech_prob": 0.2},
+                            {"start": 9.0, "end": 9.0, "text": " ", "words": []}], [(10.0, 12.0), (600.0, 603.0)])
     assert [(s["start"], s["end"], s["text"]) for s in out] == [(10.5, 11.6, "Before it."), (600.5, 600.9, "After."),
                                                                (601.0, 603.0, "No words")]
     assert [s["words"] for s in out] == [[[10.5, " Before"], [11.2, " it."]], [[600.5, " After."]], []]
@@ -71,3 +72,16 @@ def test_a_quiet_voice_after_a_loud_one_is_as_loud_for_whisper():
     heard = whisper.cut(audio, [(0, 1), (2, 3), (3, 4)])
     assert [round(float(heard[i * whisper.RATE]), 3) for i in range(3)] == [0.9, 0.9, 0.01]
     assert audio.max() < 0.81 and heard.dtype == np.float32
+
+
+def test_the_voice_detector_hears_faint_bleed_louder(monkeypatch):
+    np = pytest.importorskip("numpy")
+    heard = []
+
+    class Detector:
+        def run(self, _, given):
+            heard.append(given["input"][0, -1])
+            return np.zeros((1, 1)), given["state"]
+    monkeypatch.setattr(whisper, "silero", Detector)
+    whisper.voice(np.repeat(np.array([0.001, 0.5], np.float32), whisper.STEP))
+    assert [round(float(x), 3) for x in heard] == [0.01, 1.0]

@@ -13,6 +13,7 @@ BEFORE = 64  # samples it wants to hear again from the step before
 VOICE = 0.3  # how sure it must be. Low: a quiet voice bleeding in from another mic has to stay
 PAUSE = 2.0  # seconds; shorter pauses belong to the rhythm of the sentence
 PEAK, LOUDER = 0.9, 100  # level every part gets for Whisper, and the most a quiet one is raised (40 dB)
+NEARER = 10  # the detector takes bleed around -60 dB for a pause, so it hears everything this much louder
 MARGIN = 0.4  # seconds kept around speech, so no word loses its edges
 SILERO = Path.home() / ".cache" / "avmapper" / "silero-vad-6.0.onnx"
 SILERO_URL = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.0/src/silero_vad/data/silero_vad.onnx"
@@ -31,10 +32,12 @@ def answer(audio_path: str, model_repo: str) -> dict:
         spoken = parts(voice(audio), length)
     except Exception as exc:  # the text is worth more than clean pauses
         spoken, problem = [(0.0, length)], repr(exc)
-    if not spoken:  # transcribed, and nobody speaks: not the same as no transcript
-        return {"segments": [{"start": 0.0, "end": length, "text": "", "no_speech_prob": 1.0, "words": []}], "pauses_kept": None}
-    result = mlx_whisper.transcribe(cut(audio, spoken), path_or_hf_repo=model_repo, word_timestamps=True)
-    return {"segments": put_back(result["segments"], spoken), "pauses_kept": problem}
+    said = []
+    if spoken:
+        said = put_back(mlx_whisper.transcribe(cut(audio, spoken), path_or_hf_repo=model_repo, word_timestamps=True)["segments"], spoken)
+    # Transcribed, and nobody speaks: not the same as no transcript.
+    silence = {"start": 0.0, "end": length, "text": "", "no_speech_prob": 1.0, "words": []}
+    return {"segments": said or [silence], "pauses_kept": problem}
 
 
 def load(audio_path: str):
@@ -70,7 +73,7 @@ def voice(audio) -> list[float]:
     session, rate = silero(), np.array(RATE, np.int64)
     state, before, chances = np.zeros((2, 1, 128), np.float32), np.zeros(BEFORE, np.float32), []
     for i in range(0, len(audio), STEP):
-        step = audio[i:i + STEP]
+        step = np.clip(audio[i:i + STEP] * NEARER, -1, 1)
         step = np.pad(step, (0, STEP - len(step)))
         chance, state = session.run(None, {"input": np.concatenate([before, step])[None], "state": state, "sr": rate})
         chances.append(float(chance[0, 0]))
@@ -105,6 +108,8 @@ def put_back(segments: list[dict], spoken: list[tuple[float, float]]) -> list[di
     speech time, noise floor and script match would otherwise count the pause as spoken."""
     out = []
     for s in segments:
+        if not s["text"].strip():
+            continue
         pieces = s.get("words") or []
         runs: list[tuple[int, list]] = []
         for w in pieces or [{"start": s["start"], "end": s["end"], "word": s["text"]}]:
