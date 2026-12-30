@@ -256,7 +256,8 @@ def facts(track, report, place=''):
     return [[k,v] for k,v in rows if v]
 
 
-PURPOSE = {'interview':'Interview', 'ambience':'Ambience', 'field':'Field recording', 'memo':'Voice memo', 'whatsapp':'WhatsApp message'}
+SPOKEN_FREELY = ('interview','podcast')  # hosts of a show talk around their script, so it is not compared line by line
+PURPOSE = {'interview':'Interview', 'podcast':'Podcast', 'ambience':'Ambience', 'field':'Field recording', 'memo':'Voice memo', 'whatsapp':'WhatsApp message'}
 REDO = re.compile(r'korrek|correct|pickup|retake',re.I)
 
 
@@ -290,8 +291,9 @@ def read_before(cache, archive, path, track, code):
             return not same
 
 
-def purpose(path, track, voices, seconds, full=False, again=None):
-    """What the recording is for in the project. Only says what names, voices and the index support."""
+def purpose(path, track, voices, seconds, full=False, again=None, assigned=False):
+    """What the recording is for in the project. Only says what names, voices and the index support.
+    assigned = a track of the session has a script, which the title names."""
     name = Path(path).stem
     kind = timeline.recording_kind(track)
     code = editorial.episode(path,track.get('script'),*Path(track.get('relative_folder') or '').parts)
@@ -309,14 +311,17 @@ def purpose(path, track, voices, seconds, full=False, again=None):
             what = ('Complete corrected ' if full and again is None else 'Corrected ')+what.lower()
     else:
         what = PURPOSE.get(kind,'Recording')
-    if who:
+    if kind=='podcast':  # one track rarely names everybody
+        hosts = track.get('hosts') or 0
+        what += f' with {hosts} hosts' if hosts>1 and what=='Podcast' else ''
+    elif who:
         what += (' with ' if kind in ('interview','field') or len(voices)>1 else ' by ')+who
     if code:
         what += ' for season '+code[1:].replace('E',', episode ')
     part = detection.part_number(name)
     # Most of the sound is the same. Whether passages were read again or only edited stays open.
     later = again is False and not REDO.search(name)
-    return what+(f', part {part}' if part else '')+(', a later version' if later else '')+('.' if code else '. Not assigned to an episode yet.')
+    return what+(f', part {part}' if part else '')+(', a later version' if later else '')+('.' if code or assigned else '. Not assigned to an episode yet.')
 
 
 def episode_script(cache, archive, path, track):
@@ -371,9 +376,9 @@ def script_line(title, share, remaining, body=(), said=()):
 
 
 def script_status(cache, path, track, text, title):
-    """The lines about the script, whether all of it is read and what was not counted. Never for interviews."""
+    """The lines about the script, whether all of it is read and what was not counted. Never for interviews and shows."""
     share, remaining, body, said, left_out = 0, 0, (), [track.get('transcript') or ''], ''
-    if timeline.recording_kind(track)=='interview' or not said[0]:
+    if timeline.recording_kind(track) in SPOKEN_FREELY or not said[0]:
         return '', False, ''
     if text:
         body = editorial.split_script(text)[0]
@@ -432,6 +437,7 @@ def detail(key, folders):
     cache = Path(folders[0]) if len(folders)==1 else None
     if cache:
         archive = load(cache/'archive_index.json')
+        detection.add_shows(archive)  # nothing is saved here
         path = next((p for p in archive if ident(p)==key),None)
         track = archive.get(path) or {}
     else:
@@ -454,10 +460,10 @@ def detail(key, folders):
     speakers = [v['name'] for v in report.get('speakers') or [] if v.get('name')] or track.get('people') or []
     result = dict(id=key,facts=facts(track,report,known_place(cache,path,track,speakers) if cache else ''),peaks=[],segments=[])
     segments = transcript(cache,path,track) if cache else []
-    interview = timeline.recording_kind(track)=='interview'  # never compared with a script
+    free = timeline.recording_kind(track) in SPOKEN_FREELY
     code = editorial.episode(path,track.get('script'))
     title = episode_script(cache,archive,path,track) if cache else None
-    text, title = script_text(cache,title,code) if segments and not interview else ('',title)
+    text, title = script_text(cache,title,code) if segments and not free else ('',title)
     also = detection.second_script(report)
     second = script_text(cache,also)[0] if text and also else ''
     marks = on_script(segments,text+'\n'+second) if text else [None]*len(segments)
@@ -478,7 +484,8 @@ def detail(key, folders):
             editorial.episode(p,t.get('script'))==code and detection.part_number(Path(p).stem)==part+1
             for p,t in archive.items()):
         line = line.replace('Ended after',f'Part {part+1} is missing. Ended after')
-    result['about'] = [purpose(path,track,names,track.get('duration_s') or 0,done,again),*line.split('\n')]
+    assigned = any(t.get('script') for _,t,_ in session_tracks(archive,path)[0]) if cache else False
+    result['about'] = [purpose(path,track,names,track.get('duration_s') or 0,done,again,assigned),*line.split('\n')]
     result['about'] = [t for t in result['about'] if t]
     result['due'] = cut_due(cache,code,latest_season(archive)) if cache else ''
     result['session'] = in_sync(archive,path) if cache else []

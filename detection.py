@@ -409,6 +409,26 @@ def add_second_scripts(archive: dict) -> bool:
     return changed
 
 
+def add_shows(archive: dict) -> bool:
+    """Correct recordings indexed as an interview before hosts() could tell a show. True if anything changed."""
+    changed = False
+    for path, track in archive.items():
+        if track.get("kind") != "interview" or not track.get("script") or not track.get("session"):
+            continue
+        members = {p: t for p, t in archive.items() if t.get("session") == track["session"]}
+        try:
+            reports = {track_key(r): r for p, t in members.items() if (r := report_for(p, t))}
+        except (OSError, ValueError) as exc:
+            warn(f"interview or show stays open for {Path(path).name}, a report could not be read", exc)
+            continue
+        parts = next((r["session"]["parts"] for r in reports.values() if (r.get("session") or {}).get("parts")), [list(reports)])
+        if n := max(hosts([reports[k] for k in part if k in reports]) for part in parts):
+            for t in members.values():
+                if t.get("kind") == "interview":
+                    t["kind"], t["hosts"], changed = "podcast", n, True
+    return changed
+
+
 FIDELITY_MIN = 0.5  # transcript follows the script at least this much: content confirms the match
 
 
@@ -937,11 +957,12 @@ def group_sessions(reports: list[dict]) -> list[dict]:
         o = c[0]
         day = (o.get("recorded_at") or "")[:10]
         speech = [track_key(r) for r in c if r.get("content") == "speech"]
-        kind = "single" if len(c) == 1 else ("multitrack_interview" if len(speech) >= 2 else "multitrack")
+        kind = "single" if len(c) == 1 else "multitrack" if len(speech) < 2 else "multitrack_podcast" if hosts(c) else "multitrack_interview"
         groups.append({
             "id": min(track_key(r) for r in c) if o.get("recording_id") else f"{day or 'no-date'}_{_track_base(o['file'])}",
             "kind": kind,
             "files": [track_key(r) for r in c],
+            "hosts": hosts(c),
             "ambience": [track_key(r) for r in c if r.get("content") == "ambience"],
             "sessions_same_day_device": sum(
                 1 for k in clusters if day and (k[0].get("recorded_at") or "")[:10] == day and _device(k[0]) == _device(o)),
@@ -1140,3 +1161,25 @@ def reads_script(reports: list[dict]) -> bool:
         return False
     fidelity, part = speech[0].get("script_fidelity"), (speech[0].get("name_parts") or {}).get("part")
     return "content" in confidence(speech[0])[1] or bool(fidelity is None and part)
+
+
+def hosts(reports: list[dict]) -> int:
+    """How many people present a show from a script together: voice tracks of one session on which the script is heard.
+    0 for an interview, whose words are in no script, and for a single voice, which reads_script judges."""
+    speech = [r for r in reports if r.get("content") == "speech"]
+    if len(speech) < 2 or any(SAYS_INTERVIEW & tokenize_name(r["file"]) for r in speech):
+        return 0
+    return sum(bool(r.get("script")) and "content" in confidence(r)[1] for r in speech)
+
+
+def timeline_kind(rep: dict) -> str:
+    """Colour family on the timeline."""
+    if rep.get("content") == "ambience":
+        return "ambience"
+    if rep.get("source_type") in ("voice_memo", "messenger"):
+        return "memo"
+    if (rep.get("session") or {}).get("kind") == "multitrack_podcast":
+        return "podcast"
+    if rep.get("source_type") == "remote" or (rep.get("session") or {}).get("kind") == "multitrack_interview":
+        return "interview"
+    return {"studio": "studio", "field_recorder": "field"}.get(rep.get("source_type"), "other")

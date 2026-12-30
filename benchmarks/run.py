@@ -207,6 +207,14 @@ def main() -> None:
     named = pd.parse_plan("Datum;Moderation;Gäste\n02.02.2026;Noa;Kim\n09.02.2026;Noa;Lio\n")
     rows.append(("Plan from file name", "Interview 2.2.26.wav → planned interview Noa & Kim",
                  [x["name"] for x in (pd.match_plan([{"file": "Interview 2.2.26.wav"}], named) or {}).get("people", [])] == ["Noa", "Kim"]))
+    mic = lambda n, **more: dict(file=f"Take 5.3. Mic_{n}.wav", device="Logic Pro X", source_type="studio", content="speech",  # noqa: E731
+                                 recorded_at="2026-03-05T10:00:00", duration_s=9000.0, **more)
+    read = dict(script="Harbour Pt 2", reason={"code": "spoken", "sequences": 900})
+    for case, mics, kind, n in (
+            ("Two hosts read a script, a third mic listens → podcast, no interview", [mic(1, **read), mic(2, **read), mic(3)], "multitrack_podcast", 2),
+            ("Two voices, script only by file name → still an interview", [mic(1, script="Harbour"), mic(2, script="Harbour")], "multitrack_interview", 0)):
+        g = e.group_sessions(mics)[0]
+        rows.append(("Podcast or interview", case, (g["kind"], g["hosts"]) == (kind, n)))
     rows.append(("Plan from file name", "Interview Lio.wav → interview on 2026-02-09",
                  (pd.match_plan([{"file": "Interview Lio.wav"}], named) or {}).get("date") == "2026-02-09"))
     docs = [{"setup": pd.script_setup("s.txt", "Noa: Hello and welcome.\nKim: Thanks, glad to be here.\n")}]

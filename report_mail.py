@@ -30,7 +30,7 @@ TEXT = {
         "probably": "Probably {kind}{dev}{date}.",
         "ambience": "Probably ambience without speech{dev}{date}", "audible": ", audible: {sounds}.",
         "session": "Part of {kind}, together with {others}", "session_ambience": "; ambience track: {files}.",
-        "interview": "a multitrack interview", "multitrack": "a multitrack session",
+        "interview": "a multitrack interview", "podcast": "a multitrack podcast recording", "multitrack": "a multitrack session",
         "synced": "Lined up across devices: {items}.", "by_clock": " (by the clocks only)", "drift": ", drift {d} ms/h",
         "quality": "Quality {word}", "sounds_like": "Sounds", "like": " like {place}",
         "cut_off": "May end mid-sentence.", "complete": "The last sentence sounds complete.",
@@ -49,6 +49,7 @@ TEXT = {
         "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
         "update": "Update on the recording from {day}: new files have landed.",
         "update_nodate": "New files have landed.",
+        "podcast_files": "The {device} files belong to a podcast recording: {n} voice tracks are there ({tracks}).",
         "interview_files": "The {device} files belong to an interview: {n} voice tracks are there ({tracks})",
         "planned_interview": "The {device} belong{s} to {the} interview{place}: {tracks} {are} there",
         "files": ("file", "files"), "belong": ("s", ""), "the": ("an", "the planned"),
@@ -91,7 +92,7 @@ TEXT = {
         "head_archive": "The archive holds {n} sessions.", "head_archive_one": "The archive holds one session.", "head_who": "{a} recorded {what}{with_}{day}.",
         "head_none": "{what} arrived{day}.", "head_with": " with {b}", "head_day": " on {day}", "head_and": " and ",
         "head_more": "And {n} more sessions.",
-        "head_kind": {"interview": "a new interview", "studio_interview": "a new studio interview", "studio": "a new studio recording",
+        "head_kind": {"interview": "a new interview", "podcast": "a new podcast recording", "studio_interview": "a new studio interview", "studio": "a new studio recording",
                       "field": "a new field recording", "memo": "a new voice memo", "ambience": "a new ambience recording",
                       "whatsapp": "a new WhatsApp message", "other": "a new recording"},
         "kicker": "takemap · archive update · {when}", "figures": ("sessions", "hours of material", "tracks"),
@@ -151,7 +152,7 @@ TEXT = {
         "probably": "Vermutlich {kind}{dev}{date}.",
         "ambience": "Vermutlich eine Atmo ohne Sprache{dev}{date}", "audible": ", zu hören: {sounds}.",
         "session": "Teil {kind}, zusammen mit {others}", "session_ambience": "; Atmo-Spur: {files}.",
-        "interview": "eines mehrspurigen Interviews", "multitrack": "einer Mehrspur-Session",
+        "interview": "eines mehrspurigen Interviews", "podcast": "einer mehrspurigen Podcast-Aufnahme", "multitrack": "einer Mehrspur-Session",
         "synced": "Geräteübergreifend angelegt: {items}.", "by_clock": " (nur nach Uhrzeit)", "drift": ", Drift {d} ms/h",
         "quality": "Qualität {word}", "sounds_like": "Klingt", "like": " nach {place}",
         "cut_off": "Endet möglicherweise mitten im Satz.", "complete": "Der letzte Satz klingt vollständig.",
@@ -170,6 +171,7 @@ TEXT = {
         "weekdays": ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
         "update": "Update zur Aufnahme vom {day}: Neue Files sind gelandet.",
         "update_nodate": "Neue Files sind gelandet.",
+        "podcast_files": "Die {device}-Dateien gehören zu einer Podcast-Aufnahme: {n} Sprecherspuren sind da ({tracks}).",
         "interview_files": "Die {device}-Dateien gehören zu einem Interview: {n} Sprecherspuren sind da ({tracks})",
         "planned_interview": "Die {device} gehör{s} {the} Interview{place}: {tracks} {are} da",
         "files": ("Datei", "Dateien"), "belong": ("t", "en"), "the": ("zu einem", "zum geplanten"),
@@ -211,7 +213,7 @@ TEXT = {
         "head_archive": "Das Archiv umfasst {n} Sessions.", "head_archive_one": "Das Archiv umfasst eine Session.", "head_who": "{a} hat{day} {what}{with_} aufgenommen.",
         "head_none": "Neu{day}: {what}.", "head_with": " mit {b}", "head_day": " am {day}", "head_and": " und ",
         "head_more": "Dazu {n} weitere Sessions.",
-        "head_kind": {"interview": "ein neues Interview", "studio_interview": "ein neues Studio-Interview",
+        "head_kind": {"interview": "ein neues Interview", "podcast": "eine neue Podcast-Aufnahme", "studio_interview": "ein neues Studio-Interview",
                       "studio": "eine neue Studioaufnahme", "field": "eine neue Feldaufnahme", "memo": "ein neues Sprachmemo",
                       "ambience": "eine neue Atmo", "whatsapp": "eine neue WhatsApp-Nachricht", "other": "eine neue Aufnahme"},
         "kicker": "takemap · Archiv-Update · {when}", "figures": ("Sessions", "Stunden Material", "Spuren"),
@@ -424,6 +426,7 @@ def update_summary(kinds: list[str], count: int, lang: str = LANG) -> tuple[str,
     single = {
         "interview": ("Ein Interview.", "One interview."),
         "studio_interview": ("Ein Studiointerview.", "One studio interview."),
+        "podcast": ("Eine Podcast-Aufnahme.", "One podcast recording."),
         "studio": ("Eine Studioaufnahme.", "One studio recording."),
         "ambience": ("Eine Atmo.", "One ambience recording."),
         "field": ("Eine Reportage.", "One field recording."),
@@ -526,7 +529,7 @@ def mail_text(rep: dict, ws: dict, link: str, lang: str = LANG) -> str:
     if g.get("kind") and g["kind"] != "single":
         shown = g.get("display_names") or {}
         others = ", ".join(shown.get(f, f) for f in g["files"] if f != track_key(rep))
-        kind = t["interview"] if g["kind"] == "multitrack_interview" else t["multitrack"]
+        kind = t.get(g["kind"].removeprefix("multitrack_"), t["multitrack"])
         out.append(t["session"].format(kind=kind, others=others) +
                    (t["session_ambience"].format(files=", ".join(shown.get(f, f) for f in g["ambience"])) if g.get("ambience") else "."))
 
@@ -603,7 +606,7 @@ def session_text(reps: list[dict], ws: dict, links: list[str], lang: str = LANG,
     sync = [f"{lab(f)} {s['offset_s']:+.2f} s" + (t["drift"].format(d=s["drift_ms_per_h"]) if s.get("drift_ms_per_h") else "")
             + (t["by_clock"] if s["by"] == "clock" else "") for f, s in (g.get("sync") or {}).items() if s["by"] not in ("reference", "device")]
     sync_line = t["synced"].format(items="; ".join(sync)) if sync else ""
-    if g.get("kind") != "multitrack_interview" and plan.get("kind") != "interview":
+    if g.get("kind") not in ("multitrack_interview", "multitrack_podcast") and plan.get("kind") != "interview":
         return "\n\n".join([mail_text(r, ws, link, lang) for r, link in zip(reps, links)] + ([sync_line] if sync_line else []))
     when = next((r["recorded_at"] for r in reps if r.get("recorded_at")), None)
     voices = [r for r in reps if r.get("content") == "speech"]
@@ -611,7 +614,10 @@ def session_text(reps: list[dict], ws: dict, links: list[str], lang: str = LANG,
     dev = next((r["device"] for r in reps if r.get("device")), "") or ""
     out = [t["update"].format(day=_day(when, t, lang)) if when else t["update_nodate"]]
     names = plan.get("names") or {}
-    if names:
+    show = g.get("kind") == "multitrack_podcast"
+    if show:
+        line = t["podcast_files"].format(device=dev or "Studio", n=len(voices), tracks=", ".join(lab(track_key(r)) for r in voices))
+    elif names:
         place = (plan.get("entry") or {}).get("location")
         tracks = [lab(track_key(r)) if track_key(r) in shown or track_key(r) not in names
                   else t["track_of"].format(name=names[track_key(r)]["name"], track=_track(r["file"])) for r in voices]
@@ -622,7 +628,9 @@ def session_text(reps: list[dict], ws: dict, links: list[str], lang: str = LANG,
                                              the=t["the"][(plan.get("entry") or {}).get("matched_by") not in ("script", "memory")])
     else:
         line = t["interview_files"].format(device=dev or "Zoom", n=len(voices), tracks=", ".join(lab(track_key(r)) for r in voices))
-    if amb:
+    if show:
+        pass  # a show in the studio needs no ambience
+    elif amb:
         longest = max(r.get("duration_s") or 0 for r in voices) if voices else 0
         short = (amb[0].get("duration_s") or 0) < longest - 1
         line += t["ambience_short" if short else "ambience_ok"].format(file=lab(track_key(amb[0])))

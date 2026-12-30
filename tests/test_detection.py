@@ -272,6 +272,10 @@ class MailTest(unittest.TestCase):
         de = session_text([dict(reps[0], duration_s=600.0), reps[1], dict(reps[2], duration_s=300.0)], {}, [], lang="de")
         self.assertIn("Update zur Aufnahme vom Samstag, 07.11.2026", de)
         self.assertIn("aber die Atmo ist kürzer als das Interview (TrLR)", de)
+        show = dict(g, kind="multitrack_podcast")
+        text = session_text([dict(r, session=show) for r in reps[:2]], {}, [], lang="en")
+        self.assertIn("The ZOOM F6 files belong to a podcast recording: 2 voice tracks are there (Tr1, Tr2).", text)
+        self.assertNotIn("interview", text)
 
     def test_heads_up_at_the_worst_spot(self):
         rep = {"content": "speech", "quality": {"snr_db": 12}, "room": {"reverb": "reverberant"},

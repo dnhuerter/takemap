@@ -61,6 +61,28 @@ def test_purpose_only_claims_what_is_known():
     assert say("Track 1.wav", studio, []) == "Recording. Not assigned to an episode yet."
 
 
+def test_hosts_of_a_show_are_no_interview(tmp_path):
+    """Indexed as an interview before a show was told apart: three mics, two hosts read, the title names the script."""
+    import snapshot
+    archive, folder = {}, tmp_path / "episode"
+    folder.mkdir()
+    for n in (1, 2, 3):
+        path, script = f"/r/Mic_{n}.wav", "Harbour Pt 2" if n < 3 else None
+        archive[path] = {"recording_id": str(n), "session": "s", "episode_dir": str(folder), "kind": "interview", "source": "studio",
+                         "script": script, "transcript": "Hello there."}
+        (folder / f"avmapper_report (Mic_{n}).json").write_text(json.dumps({
+            "file": f"Mic_{n}.wav", "recording_id": str(n), "original": path, "content": "speech", "script": script,
+            "reason": {"code": "spoken"} if script else {"code": "no_match"}, "session": {"kind": "multitrack_interview"}}))
+    (tmp_path / "archive_index.json").write_text(json.dumps(archive))
+    for path in archive:  # the third mic as well
+        assert recording.detail(recording.ident(path), [str(tmp_path)])["about"] == ["Podcast with 2 hosts."]
+    assert {t["kind"] for t in snapshot.saved(tmp_path)["timeline"]} == {"Podcast"}
+    for n in (1, 2):  # nothing was read aloud: the script only fits by name
+        file = folder / f"avmapper_report (Mic_{n}).json"
+        file.write_text(json.dumps({**json.loads(file.read_text()), "reason": {"code": "file_name"}}))
+    assert recording.detail(recording.ident(path), [str(tmp_path)])["about"] == ["Interview."]
+
+
 def test_script_line_names_what_is_missing():
     import editorial
     body = [" ".join(f"{part}{i}" for i in range(20)) for part in ("start", "middle", "end")]

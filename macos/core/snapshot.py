@@ -242,6 +242,7 @@ def saved(cache):
     docs=[d['name'] for d in documents if d.get('kind')=='script']
     stamp=max(p.stat().st_mtime for p in (cache/'archive_index.json',cache/'script_review.json') if p.is_file())
     detection.add_second_scripts(archive)  # an index from before it stored them, nothing is saved here
+    detection.add_shows(archive)
     return summary(title,archive,docs,project.get('workspace',{}).get('episodes',{}),reviews,stamp,True,
                    [(d['name'],d.get('id') or local_link(cache,d['name'])) for d in documents],plan_days(project),
                    [d['name'] for d in documents if d.get('kind') not in ('script','plan')])

@@ -63,6 +63,8 @@
 | Script passages | two words misheard as one → the script's words | pass |
 | Script passages | an added “keine” → stays as heard | pass |
 | Plan from file name | Interview 2.2.26.wav → planned interview Noa & Kim | pass |
+| Podcast or interview | Two hosts read a script, a third mic listens → podcast, no interview | pass |
+| Podcast or interview | Two voices, script only by file name → still an interview | pass |
 | Plan from file name | Interview Lio.wav → interview on 2026-02-09 | pass |
 | Plan from file name | Interview Kim.wav, no plan → script says Noa and Kim talk | pass |
 | Plan from file name | Interview Noa.wav (host of both) → asked in the mail, no guess | pass |
@@ -73,4 +75,4 @@
 | Device type and plan | Interview 2.2.26.wav from a voice_memo → Handy | pass |
 | Audio | skipped (ffmpeg, speech synthesizer or .venv-analysis missing) | skip |
 
-**69 / 69 passed**
+**71 / 71 passed**
