@@ -2,12 +2,12 @@
 // The first screen: one card per module. The chosen card grows into the project menu, the others slide away.
 // A new module is a card in index.html, an entry here and its colour in shelf.css.
 const modules={
-  audiomap:{title:['Your podcast.','Sorted.'],line:'Show me your files. I’ll take it from here.',
+  audiomap:{title:['Your audio.','Sorted.'],line:'Show me your files. I’ll take it from here.',
     docs:'Where are your documents?',audio:'Where are your audio files?',helper:'All in one place? Just pick one folder.',action:'New project'},
   papercut:{title:['Your script.','Out loud.'],line:'Show me your script. I’ll find the voices.',
     docs:'Where is your script?',audio:'Where are your recordings?',helper:'No script yet? Start with a blank page.',action:'New script'},
-  redline:{title:['Your notes.','All of them.'],line:'Client notes, all versions. No note left behind.',
-    docs:'Where are your client notes?',audio:'Where are your versions?',helper:'All in one place? Just pick one folder.',action:'New project'}
+  redline:{title:['Your notes.','In one place.'],line:'Client notes, all versions. No note left behind.',
+    docs:'Where are your client notes?',audio:'Where are your versions?',helper:'Everything in one folder? Just pick that one.',action:'New project'}
 };
 const shelf=byId('shelf'),photo=byId('photo');
 let sliding=false;

@@ -55,7 +55,7 @@ async function shot(name){
 const shelf=page.locator('#shelf');
 await shot('shelf');
 // Every card says what a click does, grows into its own menu and comes back.
-for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your notes.All of them.'],['audiomap','Your podcast.Sorted.']]){
+for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your notes.In one place.'],['audiomap','Your audio.Sorted.']]){
   const card=page.locator('.card[data-module='+name+']');
   await card.hover();await page.waitForTimeout(250);
   assert.equal(await card.locator('.card-label').evaluate(l=>getComputedStyle(l).opacity),'1');
