@@ -115,169 +115,8 @@ function svg(tag,attrs={},text){
   if(text!==undefined)el.textContent=text;
   return el;
 }
-const detailLimit=12;
-let timelineOffset, ordered=[], ranges=[], listed=[];
+let timelineOffset, ordered=[], listed=[];
 
-// Keep calendar boundaries intact. For a single day or undated files, number the files.
-function periods(tracks){
-  const distinct=new Set(tracks.map(r=>r.date?.slice(0,10)||''));
-  let groups=[];
-  if(distinct.size===1){
-    const size=Math.ceil(tracks.length/4);
-    for(let i=0;i<tracks.length;i+=size){
-      const items=tracks.slice(i,i+size);
-      const first=ordered.indexOf(items[0])+1;
-      groups.push({items,title:'Files '+first+'–'+(first+items.length-1)});
-    }
-  }else{
-    const undated=tracks.filter(t=>!t.date);
-    if(undated.length)groups.push({items:undated,title:'Undated'});
-    const dated=tracks.slice(undated.length);
-    const slots=4-groups.length;
-    // Choose the finest calendar unit that fits, then combine adjacent periods.
-    let buckets;
-    for(const length of [10,7,4]){
-      const map=new Map();
-      for(const r of dated){
-        const key=r.date.slice(0,length);
-        if(!map.has(key))map.set(key,[]);
-        map.get(key).push(r);
-      }
-      if(map.size===1&&buckets)break;
-      buckets=[...map.values()];
-      if(buckets.length<=slots)break;
-    }
-    const count=Math.min(slots,buckets.length);
-    for(let i=0;i<count;i++){
-      const items=buckets.slice(Math.floor(i*buckets.length/count),Math.floor((i+1)*buckets.length/count)).flat();
-      const a=day(items[0].date),b=day(items.at(-1).date);
-      const title=a===b?a:a.slice(-4)!==b.slice(-4)?a.slice(3)+' – '+b.slice(3):
-        a.slice(3,6)!==b.slice(3,6)?a.slice(3,6)+' – '+b.slice(3):a.slice(0,2)+'–'+b;
-      groups.push({items,title});
-    }
-  }
-  return groups.map(({items,title})=>items.length===1?items[0]:{
-    items,title,seconds:items.reduce((sum,t)=>sum+t.seconds,0)
-  });
-}
-function backRange(){
-  const previous=ranges.pop();
-  showTimeline(previous.offset);
-  plot.querySelectorAll('.moment')[previous.index]?.focus({preventScroll:true});
-}
-function filterRows(tracks){
-  const rows=byId('rows');
-  if(!tracks&&!rows.hasAttribute('data-filtered'))return;
-  const visible=tracks&&new Set(tracks.map(r=>r.row));
-  listed.forEach((row,i)=>{row.hidden=!!visible&&!visible.has(i)});
-  const documents=rows.querySelector('details');
-  if(documents)documents.hidden=!!visible;
-  rows.toggleAttribute('data-filtered',!!tracks);
-}
-function showTimeline(offset){
-  const level=ranges.at(-1);
-  filterRows(level?.items);
-  let tracks=level?.items||ordered;
-  const compact=tracks.length>detailLimit;
-  if(compact){
-    const latest=!level&&tracks.at(-1).date;
-    tracks=latest?[...periods(tracks.slice(0,-1)),tracks.at(-1)]:periods(tracks);
-  }
-  const rail=strands(current,tracks);
-  const legend=byId('legend');
-  const prompt=compact?'Select a group':'Select a recording';
-  legend.textContent=prompt;
-  const preview=e=>{
-    const item=e.target.closest('.moment');
-    legend.textContent=item?.dataset.description||prompt;
-  };
-  rail.onmouseover=preview;
-  rail.addEventListener('focusin',preview);
-  rail.onmouseleave=()=>{legend.textContent=prompt};
-  rail.addEventListener('focusout',rail.onmouseleave);
-  plot.replaceChildren(rail);
-  if(level){
-    const head=element('div',undefined,'range-nav');
-    const back=element('button','← '+(ranges.at(-2)?.title||'Full timeline'));
-    back.onclick=backRange;
-    head.append(back,element('span',level.title+' · '+level.items.length+' recordings','label'));
-    rail.before(head);
-  }
-  if(compact)rail.classList.add('compact');
-  rail.scrollLeft=offset??rail.scrollWidth;
-}
-function strands(data,dates){
-  if(!dates.length)return element('p','No audio found yet.');
-  const latest=ordered.at(-1);
-  const hasOutside=dates.some(r=>r.outside);
-  const max=dates.reduce((m,r)=>Math.max(m,r.seconds),1);
-  const rail=element('div',undefined,'rail');
-  rail.classList.add('shallow');
-  rail.classList.toggle('both',hasOutside);
-  rail.style.setProperty('--tracks-width',dates.length*222+'px');
-  rail.tabIndex=0;
-  rail.setAttribute('role','region');
-  rail.setAttribute('aria-label','Recording timeline. Scroll sideways to browse.');
-  dates.forEach((r,i)=>{
-    const item=element('button',undefined,'moment');
-    if(r.items){
-      item.classList.add('period');
-      item.dataset.description=r.title+' · '+r.items.length+' recordings · '+fmt(r.seconds);
-      item.setAttribute('aria-label','Open '+item.dataset.description);
-      item.onclick=()=>{
-        ranges.push({...r,offset:rail.scrollLeft,index:i});
-        showTimeline();
-        plot.querySelector('.range-nav button').focus({preventScroll:true});
-      };
-    }else{
-      const row=data.rows[r.row];
-      item.dataset.row=r.row;
-      item.setAttribute('aria-controls','episode');
-      item.setAttribute('aria-label',[row.code,row.name,day(r.date),r.name].filter(Boolean).join(' · '));
-      item.onclick=()=>openEpisode(row,r,item);
-      item.dataset.description=r.name;
-    }
-    if(r===latest && r.date)item.classList.add('latest');
-    const base=121;
-    const H=hasOutside?210:140;
-    const sign=r.outside?1:-1;
-    const h=16+15*r.seconds/max;
-    const y=base+sign*h;
-    const label=r.items?r.items.length+' recordings ↗':(r.code||'')+(r.kind && r.kind!=='Other'?(r.code?' · ':'')+r.kind:'')||'Track '+(ordered.indexOf(r)+1);
-    const pic=svg('svg',{viewBox:'0 0 222 '+H,'aria-hidden':'true',preserveAspectRatio:'none'});
-    pic.append(svg('path',{d:'M0 17V'+(H-15),style:'stroke:var(--line)','stroke-width':.85}));
-
-    pic.append(svg('text',{x:14,y:30,class:'day'},r.title||day(r.date)));
-    if(item.classList.contains('latest'))pic.append(svg('text',{x:203,y:30,class:'day','text-anchor':'end'},'Latest'));
-    const stroke=svg('g');
-    for(let k=0;k<8;k++){
-      const end=y+sign*k*.87;
-      stroke.append(svg('path',{d:'M16 '+base+' C31 '+base+' 75 '+end+' 91 '+end+' H'+(205-k*.7),
-        class:'thread',pathLength:1,opacity:.91-k*.047}));
-    }
-    stroke.append(svg('circle',{cx:16,cy:base,r:4.1,fill:'currentColor'}));
-    pic.append(stroke);
-    pic.append(svg('text',{x:203,y:y+(sign<0?-18:34),'text-anchor':'end',class:'take'},label));
-    pic.append(svg('text',{x:203,y:y+(sign<0?-40:54),'text-anchor':'end',class:'length'},fmt(r.seconds)));
-    item.append(pic);rail.append(item);
-  });
-  const today=element('div',undefined,'today');
-  today.append(element('small',day(new Date())),element('span','Today'));
-  if(dates.at(-1)===latest&&latest.date)rail.append(today);
-  rail.onkeydown=e=>{
-    if(!episode.hidden)return;
-    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-      e.preventDefault();
-      const left=e.key==='ArrowLeft';
-      if(e.target===rail)rail.scrollBy({left:left?-222:222,behavior:'instant'});
-      else {
-        const next=left?e.target.previousElementSibling:e.target.nextElementSibling;
-        if(next?.matches('.moment'))next.focus();
-      }
-    }
-  };
-  return rail;
-}
 function rings(data){
   const area=element('div',undefined,'rings');
   const total=data.types.reduce((n,t)=>n+t.seconds,0);
@@ -305,7 +144,7 @@ function rings(data){
 }
 function showPlot(which){
   closeEpisode();
-  const old=plot.querySelector('.rail');
+  const old=plot.querySelector('.sheets');
   if(old)timelineOffset=old.scrollLeft;
   view=which;
   const dark=which==='types';
@@ -314,14 +153,18 @@ function showPlot(which){
   plot.classList.toggle('timeline',!dark);
   for(const id of ['time','types'])byId(id).setAttribute('aria-pressed',String(which===id));
   if(dark){
-    filterRows();
     byId('legend').textContent='Type  /  Device  /  File';
     plot.replaceChildren(rings(current));
   }else{
-    // Without a single date there is no timeline yet, only numbered files. The list says more.
-    plot.hidden=!current.indexed&&ordered.length>0&&!ordered.some(track=>track.date);
-    if(plot.hidden)byId('legend').textContent='';
-    else showTimeline(timelineOffset);
+    // Without a single date there is no calendar. The list says more.
+    plot.hidden=ordered.length>0&&!ordered.some(track=>track.date);
+    byId('legend').textContent='';
+    if(!ordered.length)plot.replaceChildren(element('p','No audio found yet.'));
+    else if(!plot.hidden){
+      const card=calendar(ordered);
+      plot.replaceChildren(card);
+      card.settle(timelineOffset);
+    }
   }
 }
 const episode=byId('episode'), listing=byId('listing');
@@ -1101,8 +944,7 @@ function episodeRow(r,index){
   head.lastChild.setAttribute('aria-hidden','true');
   head.setAttribute('aria-controls','episode');
   head.onclick=()=>{
-    const source=view==='time'&&ranges.length?ranges.at(-1).items:ordered;
-    openEpisode(r,source.findLast(t=>t.row===index),head);
+    openEpisode(r,ordered.findLast(t=>t.row===index),head);
   };
   return head;
 }
@@ -1123,7 +965,6 @@ function render(data){
   waiting=null;
   current=data;
   ordered=[...(data.timeline||data.rows.map((r,row)=>({...r,row})).filter(r=>r.count))].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  ranges=[];
   timelineOffset=undefined;
   plot.replaceChildren();
   for(const row of data.rows)row.recordings=[];
@@ -1407,7 +1248,6 @@ window.addEventListener('keydown',e=>{
   if(!start.hidden&&byId('photo').classList.contains('show')){if(!hasProjects())toggleDrawer(false)}
   else if(!start.hidden&&!driveEntry.hidden)editDrive(false);
   else if(!episode.hidden)closeEpisode();
-  else if(!board.hidden&&view==='time'&&ranges.length)backRange();
 });
 window.accept=(event,payload)=>{
   if(event==='projects')listProjects(payload);
@@ -1453,7 +1293,6 @@ for(const id of ['reset','fileReset'])byId(id).onclick=()=>goHome(true);
 byId('fileTypes').onclick=()=>{closeEpisode();if(view!=='types')showPlot('types')};
 for(const id of ['time','types'])byId(id).onclick=()=>{
   if(id!==view)showPlot(id);
-  else if(id==='time'&&ranges.length){ranges=[];showTimeline()}
 };
 // The app keeps the choice and sets the class before the page shows.
 const shades=document.querySelectorAll('.shade');
