@@ -1,0 +1,44 @@
+/* The audiomap card, the same in light and dark. The green is not final, it is set only here for the calendar. */
+.calendar{--sheet:#1f5638;--cream:#f3f0e7;--mid:#f3f0e7c4;--faint:#f3f0e75c;--cell:24px;width:100%;background:var(--sheet);color:var(--cream);border-radius:6px 6px 28px 28px;display:grid;grid-template-columns:minmax(0,1fr) 330px}
+.calendar h3{margin:0;font-size:15px;font-weight:650;line-height:20px;white-space:nowrap}
+.sheets{display:flex;gap:30px;overflow-x:auto;overscroll-behavior-x:contain;padding:22px 26px 12px;scrollbar-width:thin;scrollbar-color:var(--faint) transparent;border-radius:6px 0 0}
+.sheets:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}
+.sheet{flex:none}
+.sheet h3{padding-left:7px;margin-bottom:6px}
+.sheet h3 span,.pause h3{font-weight:430;color:var(--mid)}
+.sheet .grid{display:grid;grid-template-columns:repeat(7,var(--cell));grid-auto-rows:var(--cell)}
+.undated .grid{padding-top:var(--cell)}
+.pause h3{padding:0}
+.strokes{display:grid;grid-template-rows:repeat(6,var(--cell));grid-auto-flow:column;grid-auto-columns:var(--cell);margin-top:var(--cell)}
+.strokes i{width:10px;height:1.5px;background:var(--faint);place-self:center start}
+.cell{display:grid;place-items:center;position:relative}
+small.cell{font-size:11px;color:var(--mid)}
+.empty::before{content:'';width:3px;height:3px;border-radius:50%;background:var(--mid)}
+.empty.later::before{width:4px;height:4px;background:none;border:1px solid var(--faint)}
+.today::after,.calendar .ring{content:'';border:1.5px solid var(--cream);border-radius:50%}
+.today::after{position:absolute;inset:1px;pointer-events:none}
+button.today::after{inset:-2px}
+.calendar .mark{display:grid;place-items:center;border-radius:50%;background:var(--cream);color:var(--sheet);font-size:12px;font-weight:750;font-style:normal;line-height:1;letter-spacing:-.03em;transition:box-shadow .12s}
+.sheets button:hover .mark{box-shadow:0 0 0 2px var(--sheet),0 0 0 3.5px var(--mid)}
+.sheets button.shown .mark{box-shadow:0 0 0 2px var(--sheet),0 0 0 4px var(--cream)}
+.sheets button:focus-visible{outline:0}
+.sheets button:focus-visible .mark{outline:2px solid var(--cream);outline-offset:4px}
+.calendar .day{display:flex;flex-direction:column;height:236px;padding:22px 26px 16px;border-left:1px dashed var(--faint)}
+.day h3{display:flex;justify-content:space-between;align-items:baseline;font-size:22px;font-weight:680;letter-spacing:-.025em;line-height:1.1}
+.day h3 small{font-size:14px;font-weight:430;letter-spacing:0}
+.day p{margin:4px 0 10px;font-size:14px;color:var(--mid)}
+.day-list{overflow-y:auto;overscroll-behavior-y:contain;margin:0 -8px;scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
+.day-list button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;width:100%;padding:4px 8px;border-radius:6px;font-size:15px;line-height:21px;text-align:left}
+.day-list button:hover{background:#f3f0e71f}
+.day-list button:focus-visible{outline-offset:-2px}
+.day-list span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day-list span:not(:nth-child(2)){font-size:14px;font-variant-numeric:tabular-nums;letter-spacing:-.045em;color:var(--mid)}
+.day-list span:empty{display:none}
+.day-list button:has(span:empty){grid-template-columns:minmax(0,1fr) auto}
+.keys{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 22px;padding:11px 26px 15px;border-top:1px dashed var(--faint);font-size:13px;color:var(--mid)}
+.keys>span{display:flex;align-items:center;gap:8px}
+.keys .mark{width:16px;height:16px}.keys .small{width:8px;height:8px}.keys .ring{width:14px;height:14px}
+.episode-row{transition:opacity .15s}
+.episode-row.dim{opacity:.3}
+@media(max-width:900px){.calendar{grid-template-columns:minmax(0,1fr)}.calendar .day{border:0;border-top:1px dashed var(--faint);height:210px}}
+@media(max-width:670px){.sheets{padding-inline:14px}.calendar .day,.keys{padding-inline:20px}}

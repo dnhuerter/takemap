@@ -4,52 +4,58 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||'/Applic
 try {
 const page=await browser.newPage({viewport:{width:1200,height:780},offline:true});
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack)});
-page.setDefaultTimeout(2500);await page.goto(pathToFileURL(path.resolve('web/index.html')).href);
+page.setDefaultTimeout(2500);await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'));await page.goto(pathToFileURL(path.resolve('web/index.html')).href);
 await page.evaluate(()=>document.fonts.ready);
 const measure=async(mode='dated')=>page.evaluate(mode=>{
  const timeline=Array.from({length:1000},(_,i)=>({name:'Take '+(i+1)+'.wav',date:mode==='dated'?new Date(Date.UTC(2026,0,1+Math.floor(i/3))).toISOString().slice(0,10):mode==='day'?'2026-03-01':'',kind:'Studio',row:i,seconds:60+i%500}));
  const rows=timeline.map((t,i)=>({...t,name:'Recording '+(i+1),code:'',status:'Audio only',files:[t.name],count:1}));
  const t=performance.now();
  window.accept('data',{title:'Field notes',tracks:1000,docs:7,stamp:'01 Dec 2026',indexed:true,unknown:0,types:[],rows,timeline});
- const rail=document.querySelector('.rail');
- return {width:rail.scrollWidth,nodes:rail.querySelectorAll('*').length,items:rail.querySelectorAll('.moment').length,layout:Math.round(performance.now()-t)};
+ const layout=Math.round(performance.now()-t),sheets=document.querySelector('.sheets');
+ return {days:sheets?.querySelectorAll('button').length||0,months:sheets?.querySelectorAll('.sheet').length||0,scrolled:sheets?.scrollLeft||0,width:document.documentElement.scrollWidth,layout};
 },mode);
 const stats=await measure();
 console.log(stats);
 await page.waitForTimeout(330);
 await page.screenshot({path:'checks/large.png'});
-assert(stats.width<=1201&&stats.items<=5);
-const moments=page.locator('.moment');
-const latest=page.locator('.latest');
-await latest.hover();
-assert.equal(await page.locator('#legend').textContent(),'Take 1000.wav');
+assert(stats.width<=1200&&stats.scrolled>0);
+assert.deepEqual([stats.days,stats.months],[334,12]);
+const dots=page.locator('.sheets button'),heading=page.locator('.calendar .day h3');
+assert.equal(await heading.textContent(),'30 Nov 2026Latest');
+const latest=dots.last();
+await page.locator('.sheets').focus();await page.keyboard.press('ArrowLeft');
+assert(await page.locator('.sheets').evaluate(s=>s.scrollLeft)<stats.scrolled);
 await latest.click();
 assert.equal(await page.locator('#episodeTitle').textContent(),'Recording 1000');
 for(let i=0;i<15;i++)await page.keyboard.press('ArrowLeft');
 assert.equal(await page.locator('#episodeTitle').textContent(),'Recording 985');
 await page.keyboard.press('Escape');
-assert.equal(await moments.count(),stats.items);
 await page.locator('.episode-row').nth(335).click();
 assert.equal(await page.locator('#heads [aria-current] b').textContent(),'Take 336.wav');
 await page.keyboard.press('Escape');
-for(const mode of ['dated','day','undated']){
- await measure(mode);
- let depth=0;
- while(await page.locator('.period').count()){
-   assert(await moments.count()<=5);
-   await page.locator('.period').first().click();
-   assert(await page.locator('.episode-row:visible').count()<1000);
-   assert(++depth<8);
- }
- assert(await moments.count()<=12);
- await moments.first().click();
- assert.equal(await page.locator('#episodeTitle').textContent(),'Recording 1');
- await page.keyboard.press('Escape');
- for(let i=0;i<depth;i++)await page.locator('.range-nav button').click();
- assert.equal(await page.locator('.range-nav').count(),0);
- assert.equal(await page.locator('.episode-row:visible').count(),1000);
- console.log(mode,depth,'levels OK');
-}
+// 1000 recordings on one day: the list scrolls, a click on the day opens the first.
+const one=await measure('day');
+assert.equal(one.days,1);
+assert.equal(await page.locator('.pause h3').textContent(),'8 quiet months');
+assert.equal(await page.locator('.day-list button').count(),1000);
+await dots.first().click();
+assert.equal(await page.locator('#episodeTitle').textContent(),'Recording 1');
+await page.keyboard.press('Escape');
+await measure('undated');
+assert(await page.locator('#plot').isHidden());
+// Some recordings without a date, some from a camera whose clock was never set.
+await page.evaluate(()=>{
+ const rows=['Old clock','No clock','Harbour'].map(name=>({name,code:'',status:'Audio only',files:['a.wav'],count:1,seconds:600,date:''}));
+ const timeline=['1980-01-01T00:00:00','','2026-11-20T09:05:00'].map((date,row)=>({id:String(row),name:row+'.wav',date,code:'',kind:'Other',row,seconds:600}));
+ window.accept('data',{title:'Clocks',tracks:3,docs:0,stamp:'01 Dec 2026',indexed:true,unknown:0,types:[],rows,timeline});
+});
+assert.deepEqual((await page.locator('.sheet h3').allTextContents()).slice(0,5),['Undated','Jan 1980','47 quiet years','Nov 2026','Dec 2026']);
+assert.equal(await page.locator('.day-list button').textContent(),'09:052.wav00:10:00');
+await page.waitForTimeout(330);
+await page.screenshot({path:'checks/clocks.png'});
+await dots.first().click();
+assert.equal(await page.locator('#episodeTitle').textContent(),'No clock');
+await page.keyboard.press('Escape');
 // Document-only episodes come first in the data and fold below the recordings.
 await page.evaluate(()=>{
  const paper=n=>({name:'Script '+n,code:'S1E'+n,kind:'episode',status:'Documents only',files:[],count:0,seconds:0,date:''});
@@ -103,10 +109,7 @@ assert.equal(await page.locator('#episodeTitle').textContent(),'Script 2');
 await page.keyboard.press('Escape');
 await page.evaluate(()=>window.accept('data',{...window.harbour,indexed:true}));
 assert(await page.locator('#transcribe').isHidden());
-assert.equal(await page.locator('.moment .day').first().textContent(),'Files 1–4');
-await page.locator('.period').first().click();
-assert.deepEqual(await visible(),['1 Harbour 1']);
-assert(await page.locator('#rows details').isHidden());
+assert(await page.locator('#plot').isHidden());
 assert.deepEqual(errors,[]);
 }finally{await browser.close()}
 })().catch(err=>{console.error(err.stack);process.exit(1)});

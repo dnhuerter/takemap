@@ -28,7 +28,7 @@ A documentary easily collects 90+ hours of audio: studio sessions, field recorde
 - **Status and deadlines.** Which episode is in the edit or mastered, read from your own show folder. When the next script, recording and final cut are due, worked out from the rhythm of the public podcast feed.
 - **Answers by mail: Recall.** Reply to any mail with *"the voice memo of Person A in the car"* and get the hits back, even *"on drive B2, not connected right now."*
 
-![A whole project in the Mac app: recording days on a timeline, below it every episode with date, length and status](docs/mac-project.png)
+![A whole project in the Mac app: recording days as dots on a calendar, below it every episode with date, length and status](docs/mac-project.png)
 
 *A whole project: every episode with its status, red where someone should look.*
 
