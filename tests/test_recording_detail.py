@@ -283,6 +283,29 @@ def test_related_files_are_listed_and_open(tmp_path):
     assert land["links"] == {}  # the file is gone, so there is nothing to open
 
 
+def test_google_documents_open_under_their_own_name(tmp_path):
+    import snapshot
+    (tmp_path / "archive_index.json").write_text(json.dumps({"/r/a.wav": {"script": "S1E2 Sea"}, "/r/b.wav": {"script": "Land.txt"}}))
+    (tmp_path / "project_index.json").write_text(json.dumps({"documents": [
+        {"name": "Scripts/S1E2 Sea.txt", "kind": "script", "id": "id-0123456789"},
+        {"name": "Scripts/Land.txt", "kind": "script", "id": "id-9876543210"}]}))  # uploaded as a text file
+    sea, land = snapshot.saved(tmp_path)["rows"]
+    assert (sea["documents"], sea["links"]) == (["S1E2 Sea"], {"S1E2 Sea": "id-0123456789"})
+    assert land["links"] == {"Land.txt": "id-9876543210"}
+    assert [snapshot.pretty(n) for n in ("Dr. No and the sea", "Dr. No.txt")] == ["Dr. No and the sea", "Dr. No"]
+
+
+def test_an_exact_copy_is_the_same_recording(tmp_path):
+    import snapshot
+    track = {"duration_s": 60, "transcript": "We start with the harbour.", "score": 4, "recorded_at": "2026-03-05T10:00:00"}
+    (tmp_path / "archive_index.json").write_text(json.dumps({
+        "/r/Voice#04.wav": track, "/r/Voice#04 Kopie.wav": track, "/r/Voice#05.wav": track,
+        "/r/Voice#05 copy.wav": dict(track, score=5), "/r/Voice#06 Kopie.wav": track}))  # one edited, one without an original
+    data = snapshot.saved(tmp_path)
+    assert sorted(t["name"] for t in data["timeline"]) == ["Voice#04.wav", "Voice#05 copy.wav", "Voice#05.wav", "Voice#06 Kopie.wav"]
+    assert data["tracks"] == 4
+
+
 def test_cut_deadline_and_document_links(tmp_path):
     from datetime import date
 

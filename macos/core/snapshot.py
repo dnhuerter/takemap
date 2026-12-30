@@ -64,7 +64,7 @@ def ident(value):
 
 def pretty(name):
     name = unicodedata.normalize("NFC", Path(name).name)
-    title = detection.parse_name(name).get('title') or Path(name).stem
+    title = detection.parse_name(name).get('title') or re.sub(r'\.[a-z][a-z0-9]{1,4}$', '', name, flags=re.I)  # "Dr. No" is no extension
     title = re.sub(r'^\([^)]*\)\s*[:–-]?\s*', '', title)
     return title.strip(' ._:–-') or 'Untitled'
 
@@ -224,6 +224,14 @@ def summary(title, tracks, names, states, reviews, when, indexed, links=(), plan
     progress('overview', done=100, total=100)
     return result_data
 
+def drive_names(project, tracks):
+    """The nightly run adds .txt or .csv to the name of a Google document, the recordings know it without."""
+    used={Path(t[k]).name for t in tracks.values() for k in ('script','also') if t.get(k)}
+    names={d['name']:d['name'][:-4] for d in project.get('documents',[]) if d.get('id')
+           and d['name'].endswith(('.txt','.csv')) and Path(d['name']).name not in used}
+    return dict(project,documents=[dict(d,name=names.get(d['name'],d['name'])) for d in project.get('documents',[])],
+                plan=[dict(e,document=names.get(e.get('document'),e.get('document'))) for e in project.get('plan') or []])
+
 def local_link(cache, name):
     """A document next to the recordings, for projects sorted in the background. finished.json names their folders."""
     folders=load(cache/'finished.json',{})
@@ -238,7 +246,10 @@ def saved(cache):
     reviews=load(cache/'script_review.json',{})
     title=(project.get('memory') or {}).get('name') or {}
     title=title.get('name') or cache.parent.name
-    documents=project.get('documents',[])
+    for path in detection.exact_copies(archive):  # the same audio twice is one recording
+        del archive[path]
+    project=drive_names(project,archive)
+    documents=project['documents']
     docs=[d['name'] for d in documents if d.get('kind')=='script']
     stamp=max(p.stat().st_mtime for p in (cache/'archive_index.json',cache/'script_review.json') if p.is_file())
     detection.add_second_scripts(archive)  # an index from before it stored them, nothing is saved here
