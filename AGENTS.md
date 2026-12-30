@@ -23,7 +23,7 @@ Read this before changing code. Update it in the same pull request when a module
 | `questions.py` | Questions to the user and what takemap learns from the answers |
 | `search.py`, `recall_delivery.py` | Recall: search and mail replies; sending each reply safely |
 | `mailer.py` | Sending mail: sender and server, the project's tag in the subject, unsent mails kept for the next run |
-| `report_mail.py` | All mail wording and layout, English and German |
+| `report_mail.py` | All mail wording and layout with the recording calendar, English and German |
 | `timeline.py`, `projectmap.py` | Timeline; project map |
 | `pages.py` | Local server behind the mail's timeline link: hands out timeline and project map only |
 | `daw.py` | Rough cuts per DAW and AAF |

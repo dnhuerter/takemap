@@ -1,12 +1,15 @@
 """Readable mail text per recording, in English or German (AVMAPPER_MAIL_LANG=en|de)."""
 from __future__ import annotations
 
+import calendar
 import html
+import math
 import re
 from collections import Counter
 from datetime import date, datetime
 
 import config
+import timeline
 from detection import _track_base, advice, code, light, parse_name, reads_script, track_key
 
 LANG = config.get("AVMAPPER_MAIL_LANG", default="en")
@@ -442,13 +445,21 @@ def update_summary(kinds: list[str], count: int, lang: str = LANG) -> tuple[str,
 
 SANS = "'Schibsted Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif"  # the app's typeface where it is installed
 INK, RED, SAND, PAPER, LINE, SOFT = "#161614", "#be2616", "#e6e1d3", "#f3f0e7", "#c3bfb5", "#625f58"  # as in macos/web/style.css
+SHEET, CREAM, MID, FAINT, KNOWN = "#1f5638", "#f3f0e7", "#c0cabc", "#6c8f78", "#8fae9a"  # the calendar card, as in macos/web/calendar.css
+
+CALENDAR_TEXT = {
+    "en": {"months": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), "days": "MTWTFSS", "count": ("1 recording", "{n} recordings"),
+           "new": "New", "known": "Already there", "many": "Several in one day", "today": "Today", "more": "and {n} more"},
+    "de": {"months": "Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez".split(), "days": "MDMDFSS", "count": ("1 Aufnahme", "{n} Aufnahmen"),
+           "new": "Neu", "known": "Schon da", "many": "Mehrere an einem Tag", "today": "Heute", "more": "und {n} weitere"},
+}
 
 
 def shell(content: str, aside: str = "", lang: str = LANG) -> str:
     """The frame of every mail, in the look of the Mac app: sand header, paper, one typeface, few lines."""
     return f"""<!DOCTYPE html><html lang="{html.escape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>@media only screen and (max-width:640px) {{
-.stack {{display:block!important;width:100%!important;padding:0 0 20px!important}}
+.fold {{display:block!important;width:auto!important;border-left:0!important}} .quiet {{display:none!important}} .takes {{padding:0 22px 16px 28px!important}}
 .pad {{padding-left:19px!important;padding-right:19px!important}} .heading {{font-size:32px!important}}
 }}</style></head><body style="margin:0;background:{PAPER}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PAPER}"><tr><td align="center">
@@ -470,9 +481,92 @@ def paragraphs(body: str) -> str:
                    for p in body.strip().split("\n\n") if p.strip())
 
 
-def mail_html(title: str, body: str, figures: dict, timeline_url: str, picture: bool, lang: str = LANG,
+def _clock(seconds: float) -> str:
+    return f"{int(seconds // 3600):02}:{int(seconds // 60 % 60):02}:{int(seconds % 60):02}"
+
+
+def _circle(size: int, style: str, text: object = "") -> str:
+    return (f'<div style="width:{size}px;height:{size}px;border-radius:50%;margin:0 auto;font:bold 12px/{size}px {SANS};'
+            f'text-align:center;color:{SHEET};{style}">{text}</div>')
+
+
+def calendar_card(archive: dict, new: list[str], lang: str = LANG, today: date | None = None) -> str:
+    """The app's recording calendar for a mail: two months, the new sessions bright, and the latest new day as a list.
+    Tables and round boxes instead of a picture: sharp at any size, and shown when a mail program blocks images.
+    shortcut: Outlook with the Word engine shows no circles, draw a picture again if a customer uses it."""
+    t, today = CALENDAR_TEXT[lang], today or date.today()
+    days: dict[date, list[dict]] = {}
+    for s in timeline.sessions(archive, set(new)):
+        if s["at"] or s["new"]:  # a new one without a date counts as today
+            days.setdefault(date.fromisoformat(s["at"][:10]) if s["at"] else today, []).append(s)
+    fresh = {d for d, ss in days.items() if any(s["new"] for s in ss)}
+    if not fresh:
+        return ""
+    count = lambda ss: t["count"][len(ss) > 1].format(n=len(ss))  # noqa: E731
+    total = lambda ss: sum(s["duration_s"] for s in ss)  # noqa: E731
+    named = lambda d: f"{d.day}{'.' if lang == 'de' else ''} {t['months'][d.month - 1]} {d.year}"  # noqa: E731
+
+    def cell(d: date) -> str:
+        ss = days.get(d)
+        if ss:  # sized as in the app: the area grows with the length and is full at six hours
+            size = round(max(16 if len(ss) > 1 else 8, min(22, 8 + 14 * math.sqrt(total(ss) / 21600))))
+            mark = _circle(size, f"background:{CREAM if d in fresh else KNOWN}", len(ss) if len(ss) > 1 else "")
+            return f'<td height="24" title="{named(d)} · {count(ss)} · {_clock(total(ss))}">{mark}</td>'
+        dot = _circle(4, f"border:1px solid {FAINT};box-sizing:border-box") if d > today else _circle(3, f"background:{MID}")
+        if d == today:
+            dot = _circle(20, f"border:1px solid {CREAM};box-sizing:border-box")
+        return f'<td height="24">{dot}</td>'
+
+    def month(year: int, m: int) -> str:
+        weeks = "".join("<tr>" + "".join(cell(date(year, m, n)) if n else '<td height="24"></td>' for n in week) + "</tr>"
+                        for week in calendar.monthcalendar(year, m))
+        letters = "".join(f'<td width="24" height="24" align="center" style="font-size:11px;color:{MID}">{x}</td>' for x in t["days"])
+        return (f'<td class="fold{"" if any((d.year, d.month) == (year, m) for d in fresh) else " quiet"}" style="vertical-align:top;padding:22px 20px 16px 20px">'
+                f'<div style="font-size:15px;line-height:20px;padding:0 0 4px 8px"><b>{t["months"][m - 1]}</b> <span style="color:{MID}">{year}</span></div>'
+                f'<table role="presentation" width="168" cellpadding="0" cellspacing="0" style="line-height:1"><tr>{letters}</tr>{weeks}</table></td>')
+
+    # Months with new recordings first, even for an import from a much older card.
+    used = {(d.year, d.month): d in fresh for d in sorted(days, key=lambda d: d in fresh)}
+    shown = sorted(sorted(used, key=lambda k: (used[k], k))[-2:])
+    if len(shown) == 1:
+        year, m = shown[0]
+        shown.insert(0, (year, m - 1) if m > 1 else (year - 1, 12))
+
+    latest = max(fresh)
+    takes = [s for s in days[latest] if s["new"]]
+    rows = ""
+    for s in takes[:4]:
+        first = archive[s["tracks"][0]["original"]]
+        kind = timeline.CATEGORIES[timeline.recording_kind({**first, "kind": s["kind"]})][1 if lang == "de" else 2]
+        episode = code(s["tracks"][0]["episode"] or "")
+        rows += (f'<tr><td style="padding:3px 0">{html.escape(" · ".join(filter(None, [kind, episode])))}</td>'
+                 f'<td align="right" style="padding:3px 0;font-size:14px;color:{MID}">{_clock(s["duration_s"])}</td></tr>')
+    if len(takes) > 4:
+        rows += f'<tr><td colspan="2" style="padding:3px 0;color:{MID}">{t["more"].format(n=len(takes) - 4)}</td></tr>'
+    weekday = TEXT[lang]["weekdays"][latest.weekday()]
+    panel = (f'<div style="font:bold 22px/1.1 {SANS};letter-spacing:-.5px">{named(latest)}</div>'
+             f'<div style="font-size:14px;color:{MID};padding:4px 0 8px">{weekday} · {count(takes)}</div>'
+             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font:15px/21px {SANS};color:{CREAM}">{rows}</table>')
+
+    signs = [(_circle(12, f"background:{CREAM}"), t["new"])]
+    seen = [d for d in days if (d.year, d.month) in shown]
+    if any(d not in fresh for d in seen):
+        signs.append((_circle(12, f"background:{KNOWN}"), t["known"]))
+    if any(len(days[d]) > 1 for d in seen):
+        signs.append((_circle(16, f"background:{CREAM}", 2), t["many"]))
+    if (today.year, today.month) in shown and today not in days:
+        signs.append((_circle(14, f"border:1px solid {CREAM};box-sizing:border-box"), t["today"]))
+    key = "".join(f'<span style="display:inline-block;white-space:nowrap;margin-right:18px"><span style="display:inline-block;'
+                  f'vertical-align:middle;margin-right:7px">{sign}</span>{word}</span>' for sign, word in signs)
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{SHEET}" style="background:{SHEET};color:{CREAM};'
+            f'font:16px/1.5 {SANS};border-radius:6px 6px 28px 28px;margin-top:26px"><tr>{"".join(month(*k) for k in shown)}'
+            f'<td class="fold takes" width="100%" style="vertical-align:top;padding:22px 22px 16px 20px;border-left:1px dashed {FAINT}">{panel}</td></tr>'
+            f'<tr><td colspan="3" style="border-top:1px dashed {FAINT};padding:10px 22px 14px 28px;font-size:13px;color:{MID}">{key}</td></tr></table>')
+
+
+def mail_html(title: str, body: str, figures: dict, timeline_url: str, card: str, lang: str = LANG,
               extra: str = "", *, summary: tuple[str, str] | None = None) -> str:
-    """The update mail: what is new next to the timeline, then the check list, the sessions and the archive in figures."""
+    """The update mail: what is new above the calendar (calendar_card), then the check list, the sessions and the archive in figures."""
     t, e = TEXT[lang], html.escape
     de = lang == "de"
     hours = f"{figures['hours']:.1f}"
@@ -483,18 +577,12 @@ def mail_html(title: str, body: str, figures: dict, timeline_url: str, picture: 
     example = "„Welche Folgen sind gemastert?“" if de else "“Which episodes are mastered?”"
     reply = ("Antworte auf diese Mail, um im Projekt zu suchen, zum Beispiel:" if de else
              "Reply to this email to search the project, for example:")
-    alt = "Neue Aufnahmen in Rot auf der Zeitleiste" if de else "New recordings in red on the timeline"
-    pic = (f'<img src="cid:timeline" width="316" alt="{alt}" style="display:block;width:100%;max-width:660px;border:0">') if picture else ""
-    if pic and timeline_url:
-        pic = f'<a href="{e(timeline_url)}">{pic}</a>'
     link = (f'<div style="margin-top:16px"><a href="{e(timeline_url)}" style="color:{RED};text-decoration:none">'
             f'{"In der Zeitleiste öffnen" if de else "Open the timeline"} &nbsp;→</a></div>') if timeline_url else ""
     lead = (f'<div style="font:bold 24px/1.2 {SANS};letter-spacing:-.6px;margin:0 0 12px"><span style="color:{RED}">{e(summary[0])}</span>'
             f'<br>{e(summary[1])}</div>') if summary else ""
     return shell(f"""{heading("Was ist dazugekommen?" if de else "What’s new in the archive?")}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font:16px/1.5 {SANS};color:{INK}"><tr>
-<td class="stack" width="50%" style="vertical-align:top;padding-right:24px">{lead}<div>{e(title)}</div>{link}</td>
-<td class="stack" width="50%" style="vertical-align:top">{pic}</td></tr></table>
+{lead}<div>{e(title)}</div>{link}{card}
 <div style="border-top:1px solid {LINE};margin:28px 0 26px"></div>
 {extra}{paragraphs(body)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {LINE};margin-top:26px"><tr>{cells}</tr></table>
 <p style="margin:28px 0 0;color:{SOFT}">{reply}<br><span style="color:{INK}">{example}</span></p>""", f"{datetime.now():%d.%m.%Y, %H:%M}", lang)
