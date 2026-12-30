@@ -15,7 +15,7 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
-from detection import GENERIC_TOKENS, name_tracks, parse_name, register, tokenize_name
+from detection import GENERIC_TOKENS, SAYS_INTERVIEW, name_tracks, parse_name, reads_script, register, tokenize_name
 from problems import warn
 
 NAME_HINTS = {
@@ -232,6 +232,10 @@ def script_setup(name: str, text: str) -> dict:
 SECTION_RX = r"^\s*((?:section|abschnitt|teil|akt|szene|scene|kapitel|chapter)\b[^:\n]{0,40}):?\s*(.*)$"
 
 
+# The script itself says the section is the same every time: it sits in the edit template, nobody reads it again
+FIXED_PART = re.compile(r"wiederkehrend|recurring", re.I)
+
+
 def sections(text: str) -> list[dict]:
     """Script sections ("Section 1: Opening") with a few words from their text, to see later whether they were spoken."""
     out = []
@@ -425,6 +429,8 @@ def name_candidates(session_reports: list[dict], plan: list[dict]) -> tuple[list
     ("Interview Kim"). Returns (entries, dates found in the names)."""
     names = " ".join(r.get("file", "") for r in session_reports)
     words = tokenize_name(names)
+    if reads_script(session_reports):
+        plan = [e for e in plan if e.get("kind") != "interview"]
     days = {d for m in re.finditer(DATE_RX, names) if (d := _date(m.group()))}
     for m in re.finditer(YEARLESS_RX, " ".join(Path(r.get("file", "")).stem for r in session_reports)):
         md = f"{int(m.group(2)):02d}-{int(m.group(1)):02d}"
@@ -434,7 +440,9 @@ def name_candidates(session_reports: list[dict], plan: list[dict]) -> tuple[list
         years = (planned & stamped) or planned or stamped or {str(date.today().year)}
         days |= {f"{y}-{md}" for y in years}
     hits = [e for e in plan if (not days or e["date"] in days)
-            and (days or any(_named(p["name"], words) for p in e.get("people") or []))]
+            and (days or any(_named(p["name"], words) for p in e.get("people") or []
+                             # the host alone in a name is a reading, only "Interview <host>" is a conversation
+                             if p.get("role") != "host" or e.get("kind") != "interview" or SAYS_INTERVIEW & words))]
     if not hits and not days:  # nothing in the name, e.g. an atmo: the place it sounds like ("birds" = park/garden)
         hits = [dict(e, matched_by="place") for e in plan if _place_fits(e, heard_place(session_reports))]
     if len(hits) > 1:  # still several: keep the entries whose people fit the voices heard, then the device type
@@ -458,8 +466,15 @@ def match_by_name(session_reports: list[dict], plan: list[dict], documents: list
     if hits or days:
         return None
     words = tokenize_name(" ".join(r.get("file", "") for r in session_reports))
+    if reads_script(session_reports):  # who reads it: the one known person in the name
+        known = [p for e in plan for p in e.get("people") or []]
+        known += [v for d in documents or [] for v in (d.get("setup") or {}).get("voices") or []]
+        named = {p["name"]: {"name": p["name"], "role": p.get("role")} for p in known if _named(p["name"], words)}
+        return {"date": None, "time": None, "location": None, "people": list(named.values()), "planned_tracks": None,
+                "device": None, "kind": "host", "matched_by": "file_name"} if len(named) == 1 else None
     voices = lambda d: [v for v in (d.get("setup") or {}).get("voices") or [] if v["share"] >= 0.05]  # noqa: E731
-    scripts = [voices(d) for d in documents or [] if len(voices(d)) >= 2 and any(_named(v["name"], words) for v in voices(d))]
+    scripts = [voices(d) for d in documents or [] if len(voices(d)) >= 2 and any(
+        _named(v["name"], words) for v in voices(d) if v["role"] != "host" or SAYS_INTERVIEW & words)]
     if len(scripts) != 1:
         return None
     people = [{"name": v["name"], "role": v["role"]} for v in scripts[0]]
@@ -490,7 +505,8 @@ def match_plan(session_reports: list[dict], plan: list[dict], documents: list[di
     if not when:
         return match_by_name(session_reports, plan, documents)
     device = " ".join(x for r in session_reports for x in (r.get("device"), r.get("device_group")) if x)
-    same_day = [e for e in plan if e["date"] == when[:10]]
+    reading = reads_script(session_reports)
+    same_day = [e for e in plan if e["date"] == when[:10] and not (reading and e.get("kind") == "interview")]
     fits = [e for e in same_day if not e.get("device") or e["device"].lower() in device.lower()
             or device.lower() in e["device"].lower()] or same_day
     if fits:  # several appointments that day: closest planned start, then the place it sounds like, then the device type
@@ -608,8 +624,8 @@ def production_memory(index: dict, library: dict | None = None, archive: dict | 
         spoken = set(re.findall(r"[a-zäöüß]{4,}", " ".join(a.get("transcript") or "" for a in takes).lower()))
         expected = [v for v in setup["voices"] if v["share"] >= 0.05]
         missing = [v for v in expected if heard and v["name"] not in heard]  # nobody named yet: no claim
-        silent = [s["title"] for s in setup.get("sections") or []
-                  if spoken and sum(w in spoken for w in s["words"]) < len(s["words"]) / 2]
+        silent = [s["title"] for s in setup.get("sections") or [] if not FIXED_PART.search(s["title"])
+                  and spoken and sum(w in spoken for w in s["words"]) < len(s["words"]) / 2]
         scripts.append({"script": d["name"], "takes": len(takes), "missing_voices": [v["name"] for v in missing],
                         "missing_sections": silent, "ready": setup.get("ready"),
                         "versions": [dict(c, role=people.get(c["owner"] or "", {}).get("role")) for c in fam["copies"]] if fam else []})

@@ -1078,10 +1078,35 @@ def describe(audio_path: Path, scripts: list[dict], segments: list[dict] | None 
     return rep
 
 
-def script_fidelity(segments: list[dict], script_text: str | None) -> float | None:
-    """How literally the transcript follows the script, 0-1 (word sequence via difflib)."""
-    if not script_text or not segments:
-        return None
+def follow_script(segments: list[dict], script_text: str | None) -> tuple[float | None, list[float] | None]:
+    """How literally the transcript follows the passage it reads, 0-1 (word sequence via difflib), and where that
+    passage starts and ends in the script (0-1). Part 2 of a script is compared with part 2, not with all of it."""
     words = lambda t: re.findall(r"[a-zäöüß0-9]+", t.lower())  # noqa: E731
-    spoken = words(" ".join(s.get("text") or "" for s in segments))
-    return round(difflib.SequenceMatcher(None, words(script_text), spoken, autojunk=False).ratio(), 2) if spoken else None
+    script, spoken = words(script_text or ""), words(" ".join(s.get("text") or "" for s in segments or []))
+    if not script or not spoken:
+        return None, None
+    match = difflib.SequenceMatcher(None, script, spoken, autojunk=False)
+    read = [b for b in match.get_matching_blocks() if b.size >= 5]  # shorter runs turn up anywhere
+    if not read:
+        return round(match.ratio(), 2), None
+    start, end = read[0].a, read[-1].a + read[-1].size
+    same = sum(b.size for b in match.get_matching_blocks() if start <= b.a < end)
+    return round(2 * same / (end - start + len(spoken)), 2), [round(start / len(script), 2), round(end / len(script), 2)]
+
+
+def script_fidelity(segments: list[dict], script_text: str | None) -> float | None:
+    return follow_script(segments, script_text)[0]
+
+
+SAYS_INTERVIEW = {"interview", "gespräch", "gespraech"}
+
+
+def reads_script(reports: list[dict]) -> bool:
+    """Is this session one person reading a script, not a conversation? The transcript decides. Without one, a part number next
+    to the script's episode code does ("ABC S1E3 Part 2 Host"). A name that says interview is never overruled."""
+    speech = [r for r in reports if r.get("content") == "speech"]
+    if len(speech) != 1 or not speech[0].get("script") or SAYS_INTERVIEW & tokenize_name(speech[0]["file"]) \
+            or sum(s.get("share", 0) >= 0.2 for s in speech[0].get("speakers") or []) > 1:
+        return False
+    fidelity, part = speech[0].get("script_fidelity"), (speech[0].get("name_parts") or {}).get("part")
+    return "content" in confidence(speech[0])[1] or bool(fidelity is None and part)

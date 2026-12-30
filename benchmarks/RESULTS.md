@@ -1,4 +1,4 @@
-# Benchmark results (2026-12-29)
+# Benchmark results (2026-12-30)
 
 | Area | Case | Result |
 |---|---|---|
@@ -56,6 +56,7 @@
 | Project documents | plan parsed → 4 entries, interview with 2 people and 2 tracks | pass |
 | Plan check | 1 of 2 planned interview tracks → heads-up 'missing tracks' | pass |
 | Plan check | recording on an unplanned day → no plan match | pass |
+| File name | part number and host's name next to the script → read by the host, no interview | pass |
 | Script versions | one version fits the recording better → that one | pass |
 | Script versions | recording ends before they differ → open, but compared | pass |
 | Script passages | misheard name and number → read, only the unspoken passage is missing | pass |
@@ -72,4 +73,4 @@
 | Device type and plan | Interview 2.2.26.wav from a voice_memo → Handy | pass |
 | Audio | skipped (ffmpeg, speech synthesizer or .venv-analysis missing) | skip |
 
-**68 / 68 passed**
+**69 / 69 passed**

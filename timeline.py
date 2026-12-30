@@ -108,6 +108,9 @@ def minutes(seconds: float) -> str:
 def _canvas(width, height, background):
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib import font_manager, rcParams
+    font_manager.fontManager.addfont(os.path.join(os.path.dirname(os.path.abspath(__file__)), "macos/web/schibstedgrotesk.ttf"))  # as in the app
+    rcParams["font.family"] = "Schibsted Grotesk"
     fig = Figure(figsize=(width / 72, height / 72), dpi=144, facecolor=background)
     FigureCanvasAgg(fig)
     ax = fig.add_axes([0, 0, 1, 1], xlim=(0, width), ylim=(height, 0))
@@ -159,17 +162,17 @@ def png(archive: dict, new, out: str, lang: str = "en", days: int = 3) -> None:
     ax.plot([4, 656], [axis, axis], color=INK, lw=1.8, zorder=0)
     for i, day in enumerate(dates):
         left = 4 + i * step
-        ax.plot([left, left], [6, 310], color="#ABA89F", lw=1.4, zorder=0)
-        ax.text(left + 10, 30, day[8:10] + "." + day[5:7] + ".", color="#62625B", family="monospace", fontsize=18)
+        ax.plot([left, left], [6, 310], color="#C3BFB5", lw=1.4, zorder=0)
+        ax.text(left + 10, 30, day[8:10] + "." + day[5:7] + ".", color="#625F58", fontsize=19)
         parts = grouped[day]
         fresh = [s for s in parts if s["new"]]
         if fresh:
             amount = minutes(sum(s["duration_s"] for s in fresh))
-            tag = "NEU" if lang == "de" else "NEW"
+            tag = "Neu" if lang == "de" else "New"
             if amount != "0":
-                tag += f" / {amount} MIN"
-            ax.text(left + step - 8, 56, tag, color=RED, ha="right", family="monospace",
-                    fontsize=min(19, (step - 14) / (.63 * len(tag))))
+                tag += f" · {amount} Min." if lang == "de" else f" · {amount} min"
+            ax.text(left + step - 8, 56, tag, color=RED, ha="right",
+                    fontsize=min(20, (step - 14) / (.6 * len(tag))))
         for outdoor in (False, True):
             side = [s for s in parts if s["outdoors"] == outdoor]
             for j, s in enumerate(side):
