@@ -232,6 +232,9 @@ await page.getByRole('button',{name:/Export 1 track \(AAF\)/}).click();
 await page.getByText('AAF saved, 2 tracks in sync. Some positions are only estimated by clock.').waitFor();
 if(width>670){
   const tops=await page.evaluate(()=>['#heads .file.head','#lanes .track:not(.script)'].map(s=>[...document.querySelectorAll(s)].map(n=>[n.getBoundingClientRect().top,n.getBoundingClientRect().height].map(Math.round))));
+  // The waveform, the tracks and the script share both edges.
+  const edges=await page.evaluate(()=>['#wave .part.active','#lanes .track-body','#lanes .track.script'].map(s=>document.querySelector(s)?.getBoundingClientRect()).filter(Boolean).map(b=>[b.left,b.right].map(Math.round).join()));
+  if(width>1000)assert.equal(new Set(edges).size,1,'flush '+edges);
   const top=s=>page.locator(s).evaluate(n=>n.getBoundingClientRect().top);
   assert(await top('#episodeContent hr')<=await top('#heads')&&await top('#episodeContent hr')<=await top('#lanes'),'guide line above files and tracks');
   assert.equal(tops[0].length,1);
@@ -243,7 +246,7 @@ if(width>1000){
   // The page never scrolls, whatever the window height: the waveform gives way first.
   for(const height of [620,760,1000]){
     await page.setViewportSize({width,height});
-    const fits=await page.evaluate(()=>[episode.scrollHeight<=episode.clientHeight,document.querySelector('.part.active .envelope').getBoundingClientRect().height>30,lanes.getBoundingClientRect().bottom<=innerHeight&&stage.getBoundingClientRect().bottom<=lanes.getBoundingClientRect().top]);
+    const fits=await page.evaluate(()=>[episode.scrollHeight<=episode.clientHeight,document.querySelector('.part.active .envelope').getBoundingClientRect().height>30,lanes.getBoundingClientRect().bottom<=innerHeight&&wave.getBoundingClientRect().bottom<=document.querySelector('#episodeContent hr').getBoundingClientRect().top]);
     assert.deepEqual(fits,[true,true,true],'fits '+width+' x '+height);
   }
 }
