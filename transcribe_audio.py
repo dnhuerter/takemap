@@ -12,6 +12,7 @@ STEP = 512  # samples the voice detector (Silero) hears at a time, 32 ms
 BEFORE = 64  # samples it wants to hear again from the step before
 VOICE = 0.3  # how sure it must be. Low: a quiet voice bleeding in from another mic has to stay
 PAUSE = 2.0  # seconds; shorter pauses belong to the rhythm of the sentence
+PEAK, LOUDER = 0.9, 100  # level every part gets for Whisper, and the most a quiet one is raised (40 dB)
 MARGIN = 0.4  # seconds kept around speech, so no word loses its edges
 SILERO = Path.home() / ".cache" / "avmapper" / "silero-vad-6.0.onnx"
 SILERO_URL = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.0/src/silero_vad/data/silero_vad.onnx"
@@ -92,9 +93,11 @@ def parts(chances: list[float], length: float) -> list[tuple[float, float]]:
 
 
 def cut(audio, spoken: list[tuple[float, float]]):
-    """Only the parts with speech, one after another."""
+    """Only the parts with speech, one after another and equally loud. Next to a loud voice Whisper drops a quiet one,
+    such as another mic bleeding in, although it hears it on its own."""
     import numpy as np
-    return np.concatenate([audio[round(a * RATE):round(b * RATE)] for a, b in spoken])
+    sound = [audio[round(a * RATE):round(b * RATE)] for a, b in spoken]
+    return np.concatenate([part * min(LOUDER, PEAK / max(float(np.abs(part).max()), 1e-6)) for part in sound])
 
 
 def put_back(segments: list[dict], spoken: list[tuple[float, float]]) -> list[dict]:

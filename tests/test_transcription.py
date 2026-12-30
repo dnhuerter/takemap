@@ -63,3 +63,11 @@ def test_times_return_to_the_recording_and_no_segment_spans_a_pause():
                                                                (601.0, 603.0, "No words")]
     assert [s["words"] for s in out] == [[[10.5, " Before"], [11.2, " it."]], [[600.5, " After."]], []]
     assert detection.speech_ratio(out, 603.0) == 0.01  # the ten minutes of pause do not count as spoken
+
+
+def test_a_quiet_voice_after_a_loud_one_is_as_loud_for_whisper():
+    np = pytest.importorskip("numpy")
+    audio = np.concatenate([np.full(whisper.RATE, level, np.float32) for level in (0.8, 0.0, 0.02, 0.0001)])
+    heard = whisper.cut(audio, [(0, 1), (2, 3), (3, 4)])
+    assert [round(float(heard[i * whisper.RATE]), 3) for i in range(3)] == [0.9, 0.9, 0.01]
+    assert audio.max() < 0.81 and heard.dtype == np.float32
