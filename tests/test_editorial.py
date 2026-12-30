@@ -8,6 +8,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_new_recordings as scan  # noqa: E402
 import drive  # noqa: E402
+import mailer  # noqa: E402
 import editorial  # noqa: E402
 from test_editorial_coverage import paragraph  # noqa: E402
 
@@ -99,7 +100,7 @@ class IntegrationTest(unittest.TestCase):
         self.enterContext(mock.patch.multiple(scan, CACHE_DIR=self.root/"cache", DOWNLOAD_DIR=downloads, PROJECT_DIR=str(self.root),
                                               PROJECT_FOLDER_ID="", LANG="en", SHARED_FOLDER_ID=""))
         self.enterContext(mock.patch.object(drive, "walk", return_value=[]))
-        self.sent = self.enterContext(mock.patch.object(scan, "send_email"))
+        self.sent = self.enterContext(mock.patch.object(mailer, "send_email"))
 
     def test_quiet_rescan_after_script_change(self):
         path = self.root/"S1E9 script.txt"

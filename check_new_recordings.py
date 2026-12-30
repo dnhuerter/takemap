@@ -1,19 +1,15 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import html
 import json
 import os
 import re
 import shutil
-import smtplib
 import subprocess
 import tempfile
-import time
 import unicodedata
 from datetime import date, datetime
-from email.message import EmailMessage
 from pathlib import Path
 
 from googleapiclient.errors import HttpError
@@ -25,10 +21,10 @@ import drive
 import drive_docs
 import editorial
 import local_copies
+import mailer
 import pages
 import projectmap
 import questions
-import recall_delivery
 import releases
 import search
 import sources
@@ -42,7 +38,7 @@ from problems import announce_stop, notify_macos, warn
 from project_docs import (build_index, match_by_name, match_plan, missed_recordings, open_points, plan_check, plan_question,
                           production_memory, read_text, setup_check)
 from report_mail import (LANG, TEXT, display_name, drives_text, feedback_digest, feedback_mail, headline,
-                         mail_html, marks, missed_text, plain_html, script_part, session_text, status_text, stopped_text, story, subject,
+                         mail_html, marks, missed_text, script_part, session_text, status_text, stopped_text, story, subject,
                          unread_text, update_summary)
 from storage import atomic_text, index_lock, read_json
 
@@ -105,16 +101,14 @@ LOGIC_TEMPLATE_PATH = Path(
 # A folder a customer shared with the avmapper account (set by shares.py, never in the config file):
 # the whole folder tree is the project, and nothing of the local setup (sources, folders, receiver) applies
 SHARED_FOLDER_ID = os.environ.get("AVMAPPER_SHARED_FOLDER_ID", "")
-PROJECT_NAME = _env_first("AVMAPPER_PROJECT_NAME")  # mail subject tag; also from the config file, so Recall sees it
-PROJECT_TITLE = _env_first("AVMAPPER_PROJECT_TITLE")  # full project name: subject "Title (TAG): ..." instead of "[takemap · TAG] ..."
 if SHARED_FOLDER_ID:
-    WORKSPACE_DIR = PROJECT_TITLE = ""
+    WORKSPACE_DIR = ""
     RECORDINGS_FOLDER_ID = SCRIPTS_FOLDER_ID = RECORDINGS_DIR = PROJECT_DIR = ALLOWED_UPLOADER_EMAIL = ""
     PROJECT_FOLDER_ID, SOURCES = SHARED_FOLDER_ID, []
 # Test drive (testrun.py) and background folders (background.py): local folders only, no Drive and no shared projects
 LOCAL_ONLY = os.environ.get("AVMAPPER_LOCAL_ONLY") == "1"
 if LOCAL_ONLY:
-    RECORDINGS_FOLDER_ID = SCRIPTS_FOLDER_ID = RECORDINGS_DIR = PROJECT_FOLDER_ID = ALLOWED_UPLOADER_EMAIL = PROJECT_TITLE = ""
+    RECORDINGS_FOLDER_ID = SCRIPTS_FOLDER_ID = RECORDINGS_DIR = PROJECT_FOLDER_ID = ALLOWED_UPLOADER_EMAIL = ""
     PROJECT_FOLDER_ID = os.environ.get("AVMAPPER_DRIVE_DOCUMENTS", "")  # documents on Drive, recordings on the Mac
 
 AUDIO_EXTENSIONS = {".aac", ".m4a", ".mp3", ".ogg", ".opus", ".oga", ".wav", ".aiff", ".flac"}
@@ -122,11 +116,6 @@ AUDIO_EXTENSIONS = {".aac", ".m4a", ".mp3", ".ogg", ".opus", ".oga", ".wav", ".a
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".mts", ".avi", ".mkv"}
 SCRIPT_EXTENSIONS = {".txt", ".md", ".rtf", ".docx", ".pdf", ".gdoc"}
 
-SMTP_SERVER = _env_first("AVMAPPER_SMTP_SERVER", "PODCAST_HELPER_SMTP_SERVER", default="smtp.gmail.com")
-SMTP_PORT = int(_env_first("AVMAPPER_SMTP_PORT", "PODCAST_HELPER_SMTP_PORT", default="465"))
-EMAIL_SENDER = _env_first("AVMAPPER_EMAIL_SENDER", "PODCAST_HELPER_EMAIL_SENDER")
-EMAIL_PASSWORD = _env_first("AVMAPPER_EMAIL_PASSWORD", "PODCAST_HELPER_EMAIL_PASSWORD")
-EMAIL_RECEIVER = _env_first("AVMAPPER_EMAIL_RECEIVER", "PODCAST_HELPER_EMAIL_RECEIVER", default=EMAIL_SENDER)
 RECEIVER_NAME = _env_first("AVMAPPER_RECEIVER_NAME")  # the receiver's first name: notes "for <someone else>" stay out of the mail
 
 WHISPER_VENV_PYTHON = Path(
@@ -503,72 +492,6 @@ def save_feedback_state(state: dict) -> None:
     atomic_text(FEEDBACK_STATE_FILE, json.dumps(state, ensure_ascii=False, indent=2))
 
 
-def subject_line(subject: str) -> str:
-    """The project's tag in the subject, so Recall answers a reply from that project's index only (search.mine)."""
-    if PROJECT_NAME and PROJECT_TITLE:
-        return re.sub(r"^\[takemap\]\s*", f"{PROJECT_TITLE} ({PROJECT_NAME}): ", subject)
-    return subject.replace("[takemap]", f"[takemap · {PROJECT_NAME}]") if PROJECT_NAME else subject
-
-
-def send_email(subject: str, body: str, picture: bytes | None = None, html_body: str | None = None,
-               to: str | None = None, *,
-               message_id: str | None = None) -> bool:
-    to = to or EMAIL_RECEIVER
-    if not (SMTP_SERVER and EMAIL_SENDER and EMAIL_PASSWORD and to):
-        print("Note: email skipped, AVMAPPER_EMAIL_SENDER / _PASSWORD / _RECEIVER not set.")
-        return False
-    msg = EmailMessage()
-    # The incoming subject of a Recall reply already carries the correct project tag.
-    msg["Subject"] = subject if message_id else subject_line(subject)
-    if message_id:
-        msg["Message-ID"] = message_id
-    msg["From"] = EMAIL_SENDER
-    msg["To"] = to
-    msg.set_content(body)
-    html_body = html_body or plain_html(body)  # no mail as a bare text dump
-    if html_body:  # same text in the look of the timeline page, with the picture inline
-        msg.add_alternative(html_body, subtype="html")
-        if picture:
-            msg.get_payload()[1].add_related(picture, "image", "png", cid="<timeline>")
-    accepted = False
-    try:
-        with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT, timeout=60) as smtp:
-            smtp.login(EMAIL_SENDER, EMAIL_PASSWORD)
-            try:
-                refused = smtp.send_message(msg)
-            except OSError as exc:
-                # A definite SMTP rejection can be retried. A lost connection needs reconciliation.
-                if message_id and (isinstance(exc, smtplib.SMTPServerDisconnected)
-                                   or not isinstance(exc, smtplib.SMTPException)):
-                    raise recall_delivery.DeliveryUnknown from exc
-                raise
-            accepted = True  # raises if nobody was accepted; a resend would reach the others twice
-            if refused:
-                warn(f"mail refused for {len(refused)} of the receivers")
-    except (OSError, ValueError) as exc:
-        # SMTP may fail on QUIT after the server has already accepted the message.
-        warn("mail transport error", exc)
-    return accepted
-
-
-def send_or_keep(subject: str, body: str, picture: bytes | None = None, html_body: str | None = None) -> None:
-    """Send a mail that is only written once. If the server is unreachable, keep it for the next run."""
-    if send_email(subject, body, picture, html_body) or not (EMAIL_SENDER and EMAIL_PASSWORD and EMAIL_RECEIVER):
-        return
-    pack = lambda data: base64.b64encode(data).decode() if data else None  # noqa: E731
-    atomic_text(CACHE_DIR / "mail-outbox" / f"{time.time_ns()}.json", json.dumps(
-        {"subject": subject, "body": body, "picture": pack(picture), "html": html_body}))
-
-
-def resend_mails() -> None:
-    for path in sorted((CACHE_DIR / "mail-outbox").glob("*.json")):
-        mail = json.loads(path.read_text(encoding="utf-8"))
-        picture = base64.b64decode(mail["picture"]) if mail["picture"] else None
-        if not send_email(mail["subject"].replace("[avmapper]", "[takemap]"), mail["body"], picture, mail["html"]):
-            return
-        path.unlink()
-
-
 def load_project_index(service, script_texts: list | None = None, scripts: list | None = None) -> dict:
     """Read the project folder (Drive and/or local), classify the documents, parse the plan.
     The result holds private project data and is cached only locally in .cache/ (gitignored)."""
@@ -667,7 +590,7 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
     shown = [p["report"].get("display_name") or p["file"].get("name") for p in processed]
     body = "\n\n――――――――――\n\n".join(parts) + "\n"
     if not archive:
-        send_or_keep(subject(shown), body + f"\n{search.FOOTER}\n")
+        mailer.send_or_keep(CACHE_DIR, subject(shown), body + f"\n{search.FOOTER}\n")
         return
     new = []
     for group in by_session.values():  # who recorded what with whom: plan names, else known voices, in track order
@@ -684,7 +607,7 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
     figures = timeline.status(archive)
     store = questions.load(CACHE_DIR)
     counts = questions.counts(processed, store, missing + sum(len((p.get("plan") or {}).get("missing") or []) for p in processed))
-    url = "" if SHARED_FOLDER_ID or not EMAIL_PASSWORD else pages.link(TIMELINE, TIMELINE_PORT)  # on this Mac only, so never for customers
+    url = "" if SHARED_FOLDER_ID or not mailer.EMAIL_PASSWORD else pages.link(TIMELINE, TIMELINE_PORT)  # on this Mac only, so never for customers
     body += f"\n{status_text(figures, project or {}, date.today())}\n"
     body += f"{url}\n\n{search.FOOTER}\n"
     picture = mail_graphics(archive, [str(p["original"]) for p in processed])
@@ -696,7 +619,7 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
     html_body = mail_html(title, html_text, figures, url, bool(picture), lang=LANG,
                           extra=questions.checklist_html(checks or [], counts, archive, LANG),
                           summary=update_summary([n[0] for n in new], len(processed), LANG))
-    send_or_keep(subject(shown), body, picture, html_body)
+    mailer.send_or_keep(CACHE_DIR, subject(shown), body, picture, html_body)
 
 
 def notify_feedback_email(script: dict, entries: list[dict]) -> None:
@@ -704,7 +627,7 @@ def notify_feedback_email(script: dict, entries: list[dict]) -> None:
     if not items:  # only resolved points or notes for someone else: no mail
         return
     subj, text, html_body = feedback_mail(script.get("name") or "", items, link=script.get("webViewLink") or f"https://drive.google.com/open?id={script['id']}")
-    send_or_keep(subj, text, html_body=html_body)
+    mailer.send_or_keep(CACHE_DIR, subj, text, html_body=html_body)
 
 
 def sync_episode_feedback(
@@ -873,13 +796,13 @@ def send_heads_ups(state: dict, plan: list[dict], archive: dict, audio_items: li
     missed = [e for e in missed_recordings(plan, [a["recorded_at"] for a in archive.values() if a.get("recorded_at")],
                                            [f["createdTime"] for f in audio_items if f.get("createdTime")], date.today())
               if f"{e['date']} {e.get('time')}" not in alerted]
-    if missed and send_email(*missed_text(missed)):
+    if missed and mailer.send_email(*missed_text(missed)):
         state["missed_alerted"] = sorted(alerted | {f"{e['date']} {e.get('time')}" for e in missed})
         save_seen_state(state)
 
     drives = read_json(DRIVES_FILE, {})
     away = sources.update_memory(drives, mounted, archive)
-    if not away or send_email(*drives_text(away)):  # unsent: stays unreported, retried next run
+    if not away or mailer.send_email(*drives_text(away)):  # unsent: stays unreported, retried next run
         DRIVES_FILE.parent.mkdir(parents=True, exist_ok=True)
         atomic_text(DRIVES_FILE, json.dumps(drives, ensure_ascii=False, indent=2))
     return missed
@@ -1261,8 +1184,8 @@ def main() -> None:
 
 def mail_stop(reason: str) -> bool:
     """To the operator, never to the team of a shared folder."""
-    owner = config.local().get("AVMAPPER_EMAIL_RECEIVER") or EMAIL_SENDER
-    return send_email(*stopped_text(reason), to=owner if SHARED_FOLDER_ID else None)
+    owner = config.local().get("AVMAPPER_EMAIL_RECEIVER") or mailer.EMAIL_SENDER
+    return mailer.send_email(*stopped_text(reason), to=owner if SHARED_FOLDER_ID else None)
 
 
 def scan() -> None:
@@ -1270,7 +1193,7 @@ def scan() -> None:
     config.read()
     state = load_seen_state()
     load_feedback_state()
-    resend_mails()
+    mailer.resend_mails(CACHE_DIR)
     service = None if LOCAL_ONLY and not PROJECT_FOLDER_ID else drive.get_drive_service()
     audio_items, scripts, mounted = gather_sources(service)
     seen_ids = set(state.get("seen_ids", []))

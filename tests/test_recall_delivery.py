@@ -7,7 +7,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from unittest.mock import patch
 
-import check_new_recordings as scan
+import mailer
 import recall_delivery
 import search
 
@@ -16,7 +16,7 @@ class RecallDeliveryTest(unittest.TestCase):
     def setUp(self):
         self.cache = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.folder = self.cache / "recall-outbox"
-        self.enterContext(patch.multiple(scan, EMAIL_SENDER="sender@example.com", EMAIL_PASSWORD="dummy",
+        self.enterContext(patch.multiple(mailer, EMAIL_SENDER="sender@example.com", EMAIL_PASSWORD="dummy",
                                          PROJECT_NAME="Private", PROJECT_TITLE="Local Show", SMTP_SERVER="example.com"))
         msg = EmailMessage()
         msg["From"] = "team@example.com"
@@ -27,7 +27,7 @@ class RecallDeliveryTest(unittest.TestCase):
         self.mail.search.return_value = ("OK", [b"1"])
         self.mail.fetch.return_value = ("OK", [(b"1 (UID 42 BODY[]", msg.as_bytes())])
         self.mail.uid.return_value = ("OK", [])
-        self.smtp = self.enterContext(patch.object(scan.smtplib, "SMTP_SSL")).return_value.__enter__.return_value
+        self.smtp = self.enterContext(patch.object(mailer.smtplib, "SMTP_SSL")).return_value.__enter__.return_value
         self.smtp.send_message.return_value = {}
         self.learn = self.enterContext(patch.object(search, "learned", return_value="Recall confirmation"))
 

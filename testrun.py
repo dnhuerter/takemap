@@ -60,6 +60,7 @@ def checks() -> list[tuple[str, str, str]]:
                     "up to date" if behind.stdout.strip() == "0" else "could not update, the run uses this version"))
     try:
         import check_new_recordings as c
+        import mailer
         from detection import ANALYSIS_PYTHON, FFMPEG
     except ImportError as exc:
         return rows + [row("Python", "red", f"missing package: {exc.name} (pip install {exc.name})")]
@@ -81,9 +82,9 @@ def checks() -> list[tuple[str, str, str]]:
     rows.append(row("DAW", "green" if found else "yellow", found or "none found, rough cuts as FCPXML"))
     rows.append(row("AAF", "green" if importlib.util.find_spec("aaf2") else "red",
                     "pyaaf2 ready" if importlib.util.find_spec("aaf2") else "pip install pyaaf2"))
-    mail = c.EMAIL_SENDER and c.EMAIL_PASSWORD and receiver(c)
+    mail = mailer.EMAIL_SENDER and mailer.EMAIL_PASSWORD and receiver()
     rows.append(row("Mail", "green" if mail else "red",
-                    f"test mails only to {receiver(c)}" if mail else "sender, app password or receiver missing"))
+                    f"test mails only to {receiver()}" if mail else "sender, app password or receiver missing"))
     rows.append(row("Daily job", *daily_job(AGENTS / "com.avmapper.checkrecordings.plist")))
     rows.append(row("Recall by mail", "green" if (AGENTS / "com.avmapper.recall.plist").exists() else "yellow",
                     "answers replies" if (AGENTS / "com.avmapper.recall.plist").exists() else "your step: docs/setup.md, Recall"))
@@ -92,8 +93,9 @@ def checks() -> list[tuple[str, str, str]]:
     return rows
 
 
-def receiver(c) -> str:
-    return c._env_first("AVMAPPER_TEST_RECEIVER") or c.EMAIL_RECEIVER
+def receiver() -> str:
+    import mailer
+    return config.get("AVMAPPER_TEST_RECEIVER") or mailer.EMAIL_RECEIVER
 
 
 def find_drive(arg: str | None) -> Path | None:
@@ -134,7 +136,7 @@ def run(project: Path, c) -> str:
     cache.mkdir(parents=True)
     edit.mkdir(parents=True)
     env = {**os.environ, **settings(project, project, cache, edit, f"Test {project.name}"),
-           "AVMAPPER_EMAIL_RECEIVER": receiver(c)}
+           "AVMAPPER_EMAIL_RECEIVER": receiver()}
     template = next(iter(sorted(c.SCHNITT_DIR.glob("*Template*.logicx"))), c.LOGIC_TEMPLATE_PATH)
     env["AVMAPPER_LOGIC_TEMPLATE"] = str(template)  # your own Logic template, as in the daily run
     proc = subprocess.Popen([sys.executable, str(BASE / "check_new_recordings.py")], cwd=BASE, env=env,

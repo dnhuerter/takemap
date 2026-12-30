@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import check_new_recordings as scan
+import mailer
 import report_mail
 import timeline
 
@@ -35,10 +36,11 @@ class MailGraphicsTest(unittest.TestCase):
                       duration_s=120, recorded_at="2026-03-01T10:00:00")
         item = dict(file=dict(id="file", name="one.wav"), original="one", report=report)
         with tempfile.TemporaryDirectory() as tmp, patch.multiple(
-                scan, EMAIL_SENDER="a@example.com", EMAIL_RECEIVER="b@example.com", EMAIL_PASSWORD="dummy",
-                CACHE_DIR=Path(tmp), SHARED_FOLDER_ID="team", SMTP_SERVER="example.com"), \
+                mailer, EMAIL_SENDER="a@example.com", EMAIL_RECEIVER="b@example.com", EMAIL_PASSWORD="dummy",
+                SMTP_SERVER="example.com"), \
+                patch.multiple(scan, CACHE_DIR=Path(tmp), SHARED_FOLDER_ID="team"), \
                 patch.object(scan, "mail_graphics", return_value=b"one"), \
-                patch.object(scan.smtplib, "SMTP_SSL") as smtp:
+                patch.object(mailer.smtplib, "SMTP_SSL") as smtp:
             scan.notify_new_recordings([item], {"one": report})
         mail = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
         self.assertIn("WhatsApp", mail.get_body(("plain",)).get_content())
