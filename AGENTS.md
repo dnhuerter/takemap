@@ -6,7 +6,7 @@ Read this before changing code. Update it in the same pull request when a module
 
 | Module | Owns |
 |---|---|
-| `check_new_recordings.py` | The nightly run: `scan()` calls the steps in order. Also still holds the transcript cache, feedback sync and mail sending. **It must not grow.** |
+| `check_new_recordings.py` | The nightly run: `scan()` calls the steps in order. Also still holds the transcript cache and feedback sync. **It must not grow.** |
 | `detection.py` | What a recording is: names and episode codes, device, source, time, content, quality, voices, sessions, script match by name or spoken text, whether a take reads a script and which passage, confidence |
 | `analyse_audio.py` | Audio models. Runs as a separate process in `.venv-analysis`; nothing imports it |
 | `transcribe_audio.py` | Whisper. Runs as a separate process in `.venv-whisper`; nothing imports it |
@@ -21,6 +21,7 @@ Read this before changing code. Update it in the same pull request when a module
 | `releases.py` | Podcast feed, release rhythm and deadlines |
 | `questions.py` | Questions to the user and what takemap learns from the answers |
 | `search.py`, `recall_delivery.py` | Recall: search and mail replies; sending each reply safely |
+| `mailer.py` | Sending mail: sender and server, the project's tag in the subject, unsent mails kept for the next run |
 | `report_mail.py` | All mail wording and layout, English and German |
 | `timeline.py`, `projectmap.py` | Timeline; project map |
 | `pages.py` | Local server behind the mail's timeline link: hands out timeline and project map only |
@@ -39,7 +40,7 @@ Read this before changing code. Update it in the same pull request when a module
 - **A new sentence in a mail:** `report_mail.py`, in both languages.
 - **A new setting:** read it through `config.py` and add it to `avmapper.config.example.json`.
 - **A model that runs in its own venv:** a file with a function `answer(...)`, called through `workers.ask`.
-- **Drive, mail or transcription code:** a module of its own, called from `check_new_recordings.py`.
+- **Drive or mail code:** `drive.py` or `mailer.py`. **Transcription code:** a module of its own, called from `check_new_recordings.py`.
 - **A new job that fits no row above:** a new module and a new row.
 - **A module the Mac app imports:** also add it to the copy list in `macos/build.sh`.
 

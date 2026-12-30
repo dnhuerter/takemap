@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_new_recordings as scan
+import mailer
 
 
 class RecoveryTest(unittest.TestCase):
@@ -33,7 +34,7 @@ class RecoveryTest(unittest.TestCase):
         self.enterContext(patch.object(scan, "transcribe_with_segments", return_value=[]))
         self.enterContext(patch.object(scan, "report"))
         self.enterContext(patch("problems.notify_macos"))
-        self.mail = self.enterContext(patch.object(scan, "send_email", return_value=True))
+        self.mail = self.enterContext(patch.object(mailer, "send_email", return_value=True))
         self.described = self.enterContext(patch.object(scan, "describe", side_effect=lambda *args: {
             "_script": None, "file": "take.wav", "name_parts": scan.parse_name("take.wav"),
             "source_type": "studio", "duration_s": 1, "recorded_at": "2026-11-01T10:00:00"}))
@@ -148,7 +149,8 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(self.mail.call_count, 2)
 
     def test_stop_in_a_shared_project_goes_to_the_operator(self):
-        with patch.multiple(scan, SHARED_FOLDER_ID="x", EMAIL_RECEIVER="team@example.com", EMAIL_SENDER="me@example.com"), \
+        with patch.object(scan, "SHARED_FOLDER_ID", "x"), \
+                patch.multiple(mailer, EMAIL_RECEIVER="team@example.com", EMAIL_SENDER="me@example.com"), \
                 patch.object(scan.config, "local", return_value={}):
             scan.mail_stop("disk full")
         self.assertEqual(self.mail.call_args.kwargs["to"], "me@example.com")

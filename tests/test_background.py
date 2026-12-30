@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import background  # noqa: E402
 import check_new_recordings as c  # noqa: E402
 import drive  # noqa: E402
+import mailer  # noqa: E402
 import report_mail  # noqa: E402
 
 
@@ -24,7 +25,7 @@ class BackgroundTest(unittest.TestCase):
             (self.project / name).touch()  # just written, like a copy that is still running
         for target, name, value in ((background, "FOLDERS", self.base / "folders"), (background, "AGENTS", self.base / "agents"),
                                     (background, "EDITS", self.base / "edit"), (background.time, "sleep", mock.Mock()),
-                                    (background.subprocess, "Popen", mock.Mock()), (background, "notify_macos", mock.Mock()), (c, "send_email", mock.Mock())):
+                                    (background.subprocess, "Popen", mock.Mock()), (background, "notify_macos", mock.Mock()), (mailer, "send_email", mock.Mock())):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -64,7 +65,7 @@ class BackgroundTest(unittest.TestCase):
     def test_goes_on_until_the_whole_folder_is_done(self):
         title, text = self.runs([], None, ["a.wav"], ["a.wav", "b.wav"])
         self.assertEqual((title, text), ("[takemap · Project] Your project is transcribed", "2 of 2 recordings are transcribed."))
-        c.send_email.assert_called_once_with(title, text + "\n")
+        mailer.send_email.assert_called_once_with(title, text + "\n")
         background.notify_macos.assert_called_once()
 
     def test_pace_leaves_out_the_night(self):

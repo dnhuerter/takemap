@@ -134,6 +134,7 @@ def save(projects: dict) -> None:
 
 def main() -> None:
     import check_new_recordings as c
+    import mailer
     import search
     from googleapiclient.discovery import build
     from report_mail import LANG
@@ -143,8 +144,8 @@ def main() -> None:
     for p in projects.values():
         if p["active"] and p["recipients"] and not p.get("welcomed"):  # unsent: retried next run
             subj, body = WELCOME.get(LANG, WELCOME["en"])
-            p["welcomed"] = c.send_email(subj.format(name=p["name"]), body.format(name=p["name"]) + f"\n{search.FOOTER}\n",
-                                         to=", ".join(p["recipients"]))
+            p["welcomed"] = mailer.send_email(subj.format(name=p["name"]), body.format(name=p["name"]) + f"\n{search.FOOTER}\n",
+                                              to=", ".join(p["recipients"]))
     save(projects)
     for fid, p in projects.items():
         if not (p["active"] and p["recipients"]):  # no receiver: never fall back to the local receiver

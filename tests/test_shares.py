@@ -120,7 +120,7 @@ class RecallRoutingTest(unittest.TestCase):
 
     def test_read_reply_from_own_account_is_answered_once(self):
         try:
-            import check_new_recordings as c
+            import mailer
         except ImportError:
             self.skipTest("Google API libraries not installed")
         raw = reply("me@example.com", "Re: [takemap] 3 new recordings").as_bytes()
@@ -130,8 +130,8 @@ class RecallRoutingTest(unittest.TestCase):
         imap.search.return_value = ("OK", [b"1"])
         imap.fetch.return_value = ("OK", [(b"1", raw)])
         with mock.patch.object(search.imaplib, "IMAP4_SSL", return_value=imap), \
-             mock.patch.multiple(c, EMAIL_SENDER="me@example.com", EMAIL_PASSWORD="x", PROJECT_NAME=""), \
-             mock.patch.object(c, "send_email", return_value=True) as sent, \
+             mock.patch.multiple(mailer, EMAIL_SENDER="me@example.com", EMAIL_PASSWORD="x", PROJECT_NAME=""), \
+             mock.patch.object(mailer, "send_email", return_value=True) as sent, \
              tempfile.TemporaryDirectory() as d:
             self.assertEqual(search.answer_mail({}, ["me@example.com"], cache=Path(d)), 1)
         criteria = imap.search.call_args[0]
@@ -163,11 +163,11 @@ class SharedRunTest(unittest.TestCase):
                                        "AVMAPPER_PROJECT_DIR": "/mine", "AVMAPPER_EMAIL_RECEIVER": "me@example.com"}))
             env = {**os.environ, "AVMAPPER_CONFIG_FILE": str(cfg),
                    **shares.env_for("A1", {"name": "One", "recipients": ["host@example.com"]}, Path(d))}
-            code = ("import check_new_recordings as c, json, smtplib\n"
+            code = ("import check_new_recordings as c, json, mailer, smtplib\n"
                     "from unittest import mock\n"
-                    "c.EMAIL_SENDER, c.EMAIL_PASSWORD = 'bot@example.com', 'pw'\n"
+                    "mailer.EMAIL_SENDER, mailer.EMAIL_PASSWORD = 'bot@example.com', 'pw'\n"
                     "with mock.patch.object(smtplib, 'SMTP_SSL') as s:\n"
-                    "    c.send_email('[takemap] New recording: x', 'body')\n"
+                    "    mailer.send_email('[takemap] New recording: x', 'body')\n"
                     "m = s.return_value.__enter__.return_value.send_message.call_args[0][0]\n"
                     "print(json.dumps([c.SOURCES, c.RECORDINGS_FOLDER_ID, c.PROJECT_FOLDER_ID, c.PROJECT_DIR, c.WORKSPACE_DIR,"
                     " str(c.ARCHIVE_INDEX), m['To'], m['Subject']]))")
@@ -181,13 +181,13 @@ class SharedRunTest(unittest.TestCase):
         self.assertEqual(subj, "[takemap · One] New recording: x")
 
     def test_main_welcomes_new_share_and_runs_each_project(self):
-        import check_new_recordings as c
+        import mailer
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(shares, "PROJECTS_FILE", Path(d, "projects.json")), \
                 mock.patch.object(shares, "credentials"), \
                 mock.patch.object(shares, "shared_folders", return_value=[folder("A1", "One", sharer="host@example.com"),
                                                                           folder("B2", "Nobody")]), \
-                mock.patch.object(c, "send_email", return_value=True) as send, \
+                mock.patch.object(mailer, "send_email", return_value=True) as send, \
                 mock.patch.object(shares.subprocess, "run") as run:
             shares.main()
             saved = json.loads(Path(d, "projects.json").read_text())

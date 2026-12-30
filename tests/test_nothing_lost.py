@@ -11,6 +11,7 @@ from unittest import mock
 
 import check_new_recordings as scan
 import drive
+import mailer
 import problems
 import project_docs
 import questions
@@ -52,9 +53,9 @@ class NothingLostTest(unittest.TestCase):
                          "2 Aufnahmen konnte ich nicht lesen, ich versuche es beim nächsten Lauf wieder.")
         done = [{"file": {"id": "a", "name": "a.wav"}, "report": {"file": "a.wav"}, "no_text": True}]
         with mock.patch.object(scan, "session_text", return_value="A new memo."), \
-                mock.patch.object(scan, "send_or_keep") as send:
+                mock.patch.object(mailer, "send_or_keep") as send:
             scan.notify_new_recordings(done, unread=1)
-        self.assertEqual(send.call_args.args[1].count(report_mail.unread_text(1, 1)), 1)
+        self.assertEqual(send.call_args.args[2].count(report_mail.unread_text(1, 1)), 1)
 
     def test_warning_names_the_cause_on_stderr_only(self):
         with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()) as out:
@@ -79,18 +80,18 @@ class NothingLostTest(unittest.TestCase):
             self.assertEqual(len(self.process(attempts)), 1)
 
     def test_unsent_mail_goes_out_on_the_next_run_once(self):
-        with mock.patch.multiple(scan, EMAIL_SENDER="a@example.com", EMAIL_PASSWORD="x", EMAIL_RECEIVER="b@example.com"), \
-                mock.patch.object(scan.smtplib, "SMTP_SSL") as smtp:
+        with mock.patch.multiple(mailer, EMAIL_SENDER="a@example.com", EMAIL_PASSWORD="x", EMAIL_RECEIVER="b@example.com"), \
+                mock.patch.object(mailer.smtplib, "SMTP_SSL") as smtp:
             send = smtp.return_value.__enter__.return_value.send_message
             send.side_effect = [smtplib.SMTPServerDisconnected(), {"c@example.com": (550, b"unknown")}]
-            scan.send_or_keep("[takemap] New", "body", b"png", "<img src='cid:timeline'>")
-            scan.resend_mails()
-            scan.resend_mails()
+            mailer.send_or_keep(self.cache, "[takemap] New", "body", b"png", "<img src='cid:timeline'>")
+            mailer.resend_mails(self.cache)
+            mailer.resend_mails(self.cache)
         first, second = (c.args[0] for c in send.call_args_list)
         self.assertEqual(first["Subject"], second["Subject"])
         self.assertIn(b"png", [p.get_payload(decode=True) for p in second.walk()])
-        with mock.patch.object(scan, "EMAIL_PASSWORD", ""):  # mail not set up: nothing to keep
-            scan.send_or_keep("x", "y")
+        with mock.patch.object(mailer, "EMAIL_PASSWORD", ""):  # mail not set up: nothing to keep
+            mailer.send_or_keep(self.cache, "x", "y")
         self.assertFalse(list((self.cache / "mail-outbox").glob("*")))
 
     def test_names_from_a_shared_folder_stay_in_downloads(self):

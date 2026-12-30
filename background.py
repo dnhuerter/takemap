@@ -248,6 +248,7 @@ def run(recordings: Path, documents: Path) -> None:
     """Started by launchd. Runs until every recording is indexed, or TRIES runs in a row got no further."""
     os.environ.update(daily_settings())  # before these imports, which read them
     import check_new_recordings as c
+    import mailer
     from report_mail import folder_text
     key = folder_key(recordings, documents)
     cache = FOLDERS / key
@@ -285,7 +286,7 @@ def run(recordings: Path, documents: Path) -> None:
         local_copies.remove(cache / "downloads" / "by-id")
     title, text = folder_text(name, len(found), transcribed(cache, found), len(left), bool(failed))
     notify_macos(title, text)
-    c.send_email(title, text + "\n")
+    mailer.send_email(title, text + "\n")
     atomic_text(cache / "finished.json", json.dumps({"recordings": str(recordings), "documents": str(documents),
                                                      "known": [item["id"] for item in found]}))
     launch("com.avmapper.folders", ["--watch"], FOLDERS / "watch.log", StartInterval=3600)

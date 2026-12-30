@@ -21,6 +21,7 @@ from email.header import decode_header, make_header
 from email.utils import parseaddr
 from pathlib import Path
 
+import mailer
 import recall_delivery
 from storage import atomic_text, index_lock
 from report_mail import LANG
@@ -256,9 +257,8 @@ def answer_mail(archive: dict, receivers: list[str] | None = None, project: str 
     """Answer unread replies from the receivers of this archive. Returns how many were answered.
     A reply to a check list question teaches avmapper (questions.py); anything else is a Recall search.
     project: name of a shared project (shares.py); its answers carry Drive links only. cache: that archive's .cache."""
-    import check_new_recordings as c  # mail settings and sender; imported here so plain search needs no Drive libraries
-    receivers = receivers or [r for r in [c.EMAIL_RECEIVER] if r]
-    if not (c.EMAIL_SENDER and c.EMAIL_PASSWORD and receivers):
+    receivers = receivers or [r for r in [mailer.EMAIL_RECEIVER] if r]
+    if not (mailer.EMAIL_SENDER and mailer.EMAIL_PASSWORD and receivers):
         print("Note: mail search skipped, AVMAPPER_EMAIL_SENDER / _PASSWORD / _RECEIVER not set.")
         return 0
     folder = cache / "recall-outbox"
@@ -268,16 +268,16 @@ def answer_mail(archive: dict, receivers: list[str] | None = None, project: str 
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return 0  # another scheduled run is already answering this project
-        return _answer_pending(archive, receivers, project, cache, folder, c)
+        return _answer_pending(archive, receivers, project, cache, folder)
 
 
-def _answer_pending(archive, receivers, project, cache, folder, c) -> int:
+def _answer_pending(archive, receivers, project, cache, folder) -> int:
     def check_sent(message_id):
-        return recall_delivery.in_sent(IMAP_SERVER, c.EMAIL_SENDER, c.EMAIL_PASSWORD, message_id)
+        return recall_delivery.in_sent(IMAP_SERVER, mailer.EMAIL_SENDER, mailer.EMAIL_PASSWORD, message_id)
 
     n = 0
     with imaplib.IMAP4_SSL(IMAP_SERVER, timeout=60) as m:
-        m.login(c.EMAIL_SENDER, c.EMAIL_PASSWORD)
+        m.login(mailer.EMAIL_SENDER, mailer.EMAIL_PASSWORD)
         if m.select("INBOX")[0] in ("NO", "BAD"):
             return 0
         for receiver in receivers:
@@ -294,7 +294,7 @@ def _answer_pending(archive, receivers, project, cache, folder, c) -> int:
                     continue
                 header, raw = data[0]
                 msg = email.message_from_bytes(raw)
-                if not mine(msg, receiver, project, c.PROJECT_NAME):
+                if not mine(msg, receiver, project, mailer.PROJECT_NAME):
                     continue
                 q = question_of(msg)
                 if not q or q.startswith(ANSWER_HEAD):
@@ -308,7 +308,7 @@ def _answer_pending(archive, receivers, project, cache, folder, c) -> int:
                     return text + "\n" + FOOTER + "\n"
 
                 try:
-                    receipt = recall_delivery.deliver(folder, raw, receiver, subject, build_reply, c.send_email, check_sent)
+                    receipt = recall_delivery.deliver(folder, raw, receiver, subject, build_reply, mailer.send_email, check_sent)
                 except Busy:
                     continue
                 if receipt is None:
