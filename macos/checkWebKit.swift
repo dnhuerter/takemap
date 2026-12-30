@@ -19,6 +19,9 @@ final class Checker: NSObject,WKNavigationDelegate {
         window.accept('projects',[{key:'test',title:'Example',episodes:7,checks:2,tracks:8,stamp:payload.stamp,indexed:true}]);
         await document.fonts.ready;
         document.getAnimations().forEach(a=>a.finish());
+        get('.card[data-module=audiomap]').click();
+        await wait(900);
+        if(!get('#shelf').hidden||get('#start').hidden)throw Error('card opens the menu');
         const target=document.elementFromPoint(innerWidth*.8,innerHeight*.32);
         if(!target.closest('#archive'))throw Error('SD click '+target.tagName);
         target.click();

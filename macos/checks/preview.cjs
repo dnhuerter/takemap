@@ -25,6 +25,7 @@ await page.evaluate(()=>{
  let removed;
  let picked=false;
  window.webkit={messageHandlers:{av:{postMessage(a){
+   window.sent=a;
    if(a==='docs'||a==='audio'){picked=true;window.accept('picked',{field:a,value:'Sample folder'})}
    else if(a==='drive:SampleFolder123'){picked=true;window.accept('picked',{field:'docs',value:'Google Drive · …der123'})}
    else if(a==='scan')picked?window.accept('error','No audio found.'):window.accept('folderNeeded',true);
@@ -50,6 +51,25 @@ async function shot(name){
  await page.waitForTimeout(300);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'layout overflow '+name+width);
  await page.screenshot({path:'checks/'+name+width+'.png',fullPage:true});
+}
+const shelf=page.locator('#shelf');
+await shot('shelf');
+// Every card says what a click does, grows into its own menu and comes back.
+for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your notes.All of them.'],['audiomap','Your podcast.Sorted.']]){
+  const card=page.locator('.card[data-module='+name+']');
+  await card.hover();await page.waitForTimeout(250);
+  assert.equal(await card.locator('.card-label').evaluate(l=>getComputedStyle(l).opacity),'1');
+  await card.click();await shelf.waitFor({state:'hidden'});
+  assert.equal(await page.locator('.intro h1').textContent(),title);
+  assert.equal(await page.locator('#startHome').textContent(),name);
+  if(name==='audiomap')break;
+  await shot('menu-'+name);
+  await page.locator('#scan').click();
+  if(name==='redline')assert.equal(await page.locator('#message').textContent(),'redline is not ready yet.');
+  else assert.equal(await page.evaluate(()=>window.sent),'papercut');
+  assert(await page.locator('#folderHint').isHidden(),'other modules never start a scan here');
+  await page.locator('#startHome').click();await page.locator('#start').waitFor({state:'hidden'});
+  assert(await shelf.isVisible());
 }
 await shot('start');
 assert.equal(await page.locator('#docs svg,#audio svg').count(),0);
@@ -86,10 +106,8 @@ assert(await page.locator('#driveError').isHidden());
 const photo=await page.locator('#photo').boundingBox();
 await page.mouse.click(photo.x+photo.width*.75,photo.y+photo.height*.33);
 await page.locator('#drawer').waitFor({state:'visible'});
-assert(await page.locator('#close').isHidden());
+assert(await page.locator('#close').isVisible());
 assert(await page.locator('#docs').isHidden());
-await page.keyboard.press('Escape');
-assert(await page.locator('#drawer').isVisible());
 await page.locator('#addProject button').click();
 await page.locator('#drawer').waitFor({state:'hidden'});
 await page.locator('#docs').focus();await page.keyboard.press('Enter');
@@ -165,7 +183,7 @@ const end=await page.locator('.project-entry').last().boundingBox();
 assert(end.y>=0&&end.y+end.height<=height+1,'last project reachable');
 await drawer.evaluate(d=>d.scrollTop=d.scrollHeight);await shot('add');
 await newProject.click();assert(await page.locator('.intro').isVisible());
-await page.locator('#startHome').click();assert(await drawer.isVisible());
+await page.locator('#archive').click();assert(await drawer.isVisible());
 const all=await page.evaluate(()=>{
   const kept=[...document.querySelector('#projectList').childNodes],seen=[];
   for(const n of [1,0]){

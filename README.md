@@ -37,11 +37,11 @@ Every capability in detail: [docs/features.md](docs/features.md). The app: [maco
 ## How it works for you
 
 <p>
-<img src="docs/mac-start.jpg" width="49%" alt="Start page of the Mac app: where are your documents, where are your audio files">
+<img src="docs/mac-start.jpg" width="49%" alt="Start page of the Mac app: one card each for audiomap, papercut and redline">
 <img src="docs/mac-progress.jpg" width="49%" alt="Project list of the Mac app: 88 of 214 recordings transcribed, about 5 hours left">
 </p>
 
-*Show it the folders, then watch the progress, or don't.*
+*Pick a card, show it the folders, then watch the progress, or don't. The sorting is one of three tools around the edit: papercut turns a script into sound, redline (planned) keeps client notes across versions. Each one works on its own.*
 
 1. **Hand over the project.** Choose the project folder in the Mac app, on the Mac, on a drive or in Google Drive, and the transcription starts by itself. takemap needs a Drive folder shared with it as **Viewer**, like inviting a colleague. Other teams can also just share theirs: they install nothing, and no team sees another team's material.
 2. **Carry on.** From the first minute the project shows its recordings, sorted by file name for now, and says in one sentence where it stands. The project list shows how far each one is and roughly how long it still takes. A folder on the Mac or an external drive is read in place, without copying audio. Recordings from Drive are fetched in batches and deleted from the Mac once they are indexed, so it does not fill up. You can close the app and keep using the Mac. The work picks up again after sleep, a restart or an unplugged drive. Folders shared by other teams, Dropbox, OneDrive and connected drives are checked once a day.

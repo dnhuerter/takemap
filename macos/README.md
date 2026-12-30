@@ -2,9 +2,9 @@
 
 Local demo for Apple Silicon. The Swift shell hosts a local WebKit view. A read-only adapter uses the bundled AVMapper modules and the Mac's Python 3 and afinfo. No web server or remote fonts are used.
 
-Build on a Mac with Xcode Command Line Tools installed. From the macos directory in this repository, run `./build.sh "$PWD/takemap.app"`. Open the resulting app. To link an existing archive, run `open -n "$PWD/takemap.app" --args --welcome --connect "/path/to/av-mapper/.cache"` with your own local cache path. The app looks up the project title in the adjacent local configuration and keeps the selected folder paths and summary metadata in local app preferences.
+Build on a Mac with Xcode Command Line Tools installed. From the macos directory in this repository, run `./build.sh "$PWD/takemap.app"`. Open the resulting app. To link an existing archive, run `open -n "$PWD/takemap.app" --args --connect "/path/to/av-mapper/.cache"` with your own local cache path. The app looks up the project title in the adjacent local configuration and keeps the selected folder paths and summary metadata in local app preferences.
 
-The welcome page with the two folder questions is the start page until there is a first project. From then on the app starts with the list of projects across the whole window. New project below the list opens the welcome page again, a click on the SD card, Open project or the takemap name leads back to the list. The × beside the update date hides the entry from the list. Files, indexes and Drive permissions remain intact. Undo restores the most recently removed entry for a few seconds. To add it later, select its folders again or use the archive linking command above. Launch with `--projects` to open the list directly.
+The app starts with one card per module: audiomap, papercut and redline. A click lets the card grow into its project menu, with the two folder questions beside it. Open project shows the list of projects across the whole window, × or New project below the list leads back to the menu, the name at the top left back to the cards. In the papercut menu every button opens the Papercut app if this Mac has it. redline has no app yet and says so. Cards, colours and words of a module are in `web/index.html`, `web/shelf.css` and `web/shelf.js`. The × beside the update date hides the entry from the list. Files, indexes and Drive permissions remain intact. Undo restores the most recently removed entry for a few seconds. To add it later, select its folders again or use the archive linking command above. Launch with `--projects` to open the list directly.
 
 ## Your own Google Drive
 
@@ -44,9 +44,9 @@ Click the waveform, a track, the script bar, a transcript paragraph or a red poi
 
 Waveform, facts and transcript are read when a recording is opened and are never saved in the summary. Waveforms are decoded locally with afconvert and need the original to be connected. Transcripts and sound values come from the takemap index, so a folder preview only shows the waveform and format.
 
-Projects open dark, in the colours of the project list. The half-filled circle at the top switches them to light and back, and the app remembers the choice. The start page is always cream, the project list always dark.
+Projects open dark, in the colours of the project list. The half-filled circle at the top switches them to light and back, and the app remembers the choice. The cards, the project menu and the project list are always dark.
 
-The left and right arrow keys step through the recordings, one take at a time. Click the project name at the top or press Escape to return. Click the takemap wordmark to go home or Switch project next to it to open the project list.
+The left and right arrow keys step through the recordings, one take at a time. Click the project name at the top or press Escape to return. Click the audiomap wordmark to go home or Switch project next to it to open the project list.
 
 The project includes font license files in web/. The sample UI test uses artificial data and a locally installed Chrome and Playwright. Run `node checks/preview.cjs` with Playwright available in the Node environment. The build is locally signed, without notarization.
 
