@@ -1,4 +1,6 @@
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -6,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from datetime import date  # noqa: E402
 
-from detection import follow_script, parse_name, reads_script  # noqa: E402
+from detection import add_second_scripts, follow_script, parse_name, reads_script  # noqa: E402
 from project_docs import (build_index, classify, homes, match_by_name, match_plan, missed_recordings,  # noqa: E402
                           open_points, parse_freetext, parse_plan, plan_check, plan_question, production_memory, read_text,
                           script_setup, setup_check)
@@ -213,6 +215,17 @@ class ProjectDocsTest(unittest.TestCase):
         self.assertIsNone(match_by_name([{"file": "Aufnahme 2.2..wav"}], mem["entries"]))  # day without year, entries without a date
         hit = match_by_name([{"file": "Interview Lio.wav"}], mem["entries"])
         self.assertEqual([p["name"] for p in hit["people"]], ["Host A", "Lio"])
+
+    def test_second_script_of_a_recording_counts_as_recorded(self):
+        docs = [{"name": n, "kind": "script", "setup": {"voices": [], "ready": True}} for n in ("Harbour.txt", "Lighthouse.txt")]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "avmapper_report.json"
+            report.write_text(json.dumps({"original": "a.wav", "tips": [{"code": "second_script", "script": "Lighthouse.txt"}]}))
+            archive = {"a.wav": {"script": "Harbour.txt", "episode_dir": tmp}}
+            self.assertEqual([p["script"] for p in production_memory({"documents": docs}, {}, archive)["open"]], ["Lighthouse.txt"])
+            self.assertTrue(add_second_scripts(archive))  # an index from before it stored the second script
+            self.assertFalse(add_second_scripts(archive))
+        self.assertEqual(production_memory({"documents": docs}, {}, archive)["open"], [])
 
     def test_reply_marks_plan_entry_recorded(self):
         idx = build_index([("plan.csv", "Datum;Moderation;Gäste\n07.11.2026;Host A;Guest B\n")])

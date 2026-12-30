@@ -19,7 +19,6 @@ import detection
 import editorial
 import timeline
 import project_groups
-from problems import warn
 from drive_preview import DriveError, SignedOut, read_folder
 
 VIDEO = {'.mp4','.mov','.m4v'}  # read for their sound only
@@ -58,29 +57,6 @@ def load(path, fallback=None):
     if not path.is_file() and fallback is not None:
         return fallback
     return json.loads(path.read_text(encoding="utf-8"))
-
-def report_for(path, track):
-    folder = Path(track.get('episode_dir') or '/nonexistent')
-    for file in sorted(folder.glob('avmapper_report*.json')):
-        report = load(file)
-        if report.get('original')==str(path):
-            return report
-        if not report.get('original') and report.get('file')==Path(path).name:
-            return report
-    return {}
-
-def second_script(report):
-    """A second script read in the same recording. The nightly run only notes it in the report."""
-    return next((t['script'] for t in report.get('tips') or [] if t.get('code')=='second_script'),None)
-
-def with_second_script(path, track):
-    if not track.get('script'):
-        return track  # without a first script there is no second one
-    try:
-        return dict(track,also=second_script(report_for(path,track)))
-    except (OSError,ValueError) as exc:
-        warn(f'No second script for {Path(path).name}, its report could not be read',exc)
-        return track
 
 def ident(value):
     """Opaque reference, so the view can ask for a recording without knowing its path."""
@@ -265,7 +241,7 @@ def saved(cache):
     documents=project.get('documents',[])
     docs=[d['name'] for d in documents if d.get('kind')=='script']
     stamp=max(p.stat().st_mtime for p in (cache/'archive_index.json',cache/'script_review.json') if p.is_file())
-    archive={path:with_second_script(path,t) for path,t in archive.items()}
+    detection.add_second_scripts(archive)  # an index from before it stored them, nothing is saved here
     return summary(title,archive,docs,project.get('workspace',{}).get('episodes',{}),reviews,stamp,True,
                    [(d['name'],d.get('id') or local_link(cache,d['name'])) for d in documents],plan_days(project),
                    [d['name'] for d in documents if d.get('kind') not in ('script','plan')])

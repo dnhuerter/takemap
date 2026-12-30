@@ -24,7 +24,7 @@ import detection
 import editorial
 import releases
 import timeline
-from snapshot import AUDIO, VIDEO, embedded, files, ident, load, pretty, report_for, second_script
+from snapshot import AUDIO, VIDEO, embedded, files, ident, load, pretty
 
 RATE = 8000
 PLACES = {'small_room':'Small room', 'hall':'Hall', 'public_space':'Public indoor space'}
@@ -99,7 +99,7 @@ def waveform(path):
 def session_tracks(archive, path):
     """Every track of the same session with its report, and the session itself."""
     key = archive[path].get('session')
-    members = [(p,t,report_for(p,t)) for p,t in archive.items() if p==path or key and t.get('session')==key]
+    members = [(p,t,detection.report_for(p,t)) for p,t in archive.items() if p==path or key and t.get('session')==key]
     group = next((r['session'] for p,_,r in members if p==path and r.get('session')),{})
     return members, group
 
@@ -441,7 +441,7 @@ def detail(key, folders):
     if not path:
         return dict(id=key,error='This recording is only known by name.' if not cache else
                     'This recording is no longer in the index. Refresh the project.')
-    report = report_for(path,track) if cache else {}
+    report = detection.report_for(path,track) if cache else {}
     if not report:
         try:
             report = probe(path)
@@ -458,7 +458,7 @@ def detail(key, folders):
     code = editorial.episode(path,track.get('script'))
     title = episode_script(cache,archive,path,track) if cache else None
     text, title = script_text(cache,title,code) if segments and not interview else ('',title)
-    also = second_script(report)
+    also = detection.second_script(report)
     second = script_text(cache,also)[0] if text and also else ''
     marks = on_script(segments,text+'\n'+second) if text else [None]*len(segments)
     if also and not second:  # what is not in the first script may be the second, whose text is not on this Mac
