@@ -423,36 +423,9 @@ def update_summary(kinds: list[str], count: int, lang: str = LANG) -> tuple[str,
     return first, second
 
 
-def _distribution_html(rows: list[dict], chart: bool, lang: str) -> str:
-    if not rows:
-        return ""
-    from timeline import minutes
-    de = lang == "de"
-    title, accent = ("Wie viel haben", "wir wirklich?") if de else ("How much do", "we really have?")
-    hint = ("Von innen nach außen · Aufnahmeart / Gerät / Datei" if de else "Inside out · Recording type / device / file")
-    legend = "".join(
-        f'<tr><td style="border-top:1px solid #494944;padding:7px 0">'
-        f'<span style="color:{row["colour"]};font-size:16px">■</span>&nbsp; {html.escape(row["label"])}</td>'
-        f'<td align="right" style="border-top:1px solid #494944;font:14px Menlo,monospace;white-space:nowrap">'
-        f'{html.escape(minutes(row["seconds"]))} min</td></tr>' for row in rows)
-    image = (f'<td class="stack" width="50%" align="center" style="padding:0 0 0 12px">'
-             f'<img src="cid:distribution" width="340" alt="{hint}" style="display:block;width:100%;max-width:380px;border:0">'
-             f'<div style="font:11px/1.5 Menlo,monospace;color:#cccac0;padding-top:8px">{hint}</div></td>') if chart else ""
-    caption = "Dateilaufzeit nach Aufnahmeart" if de else "File duration by recording type"
-    return f"""<tr><td bgcolor="#161614" class="pad" style="padding:30px 32px;background:#161614;color:#f3f0e7">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td class="stack" style="vertical-align:middle;padding-right:14px;color:#f3f0e7">
-<div style="font:32px/1.05 Helvetica,Arial,sans-serif;letter-spacing:-1px">{title}<br>
-<i style="font:italic 35px/1.1 Georgia,serif;color:#ff6248">{accent}</i></div>
-<div style="margin:22px 0 10px;font:11px/1.4 Menlo,monospace;text-transform:uppercase;color:#cccac0">{caption}</div>
-<table width="100%" cellpadding="0" cellspacing="0" style="color:#f3f0e7;font:15px/1.25 Helvetica,Arial,sans-serif">{legend}</table>
-</td>{image}</tr></table></td></tr>"""
-
-
 def mail_html(title: str, body: str, figures: dict, timeline_url: str, picture: bool, lang: str = LANG,
-              extra: str = "", *, summary: tuple[str, str] | None = None, rows: list[dict] | None = None,
-              chart: bool = False) -> str:
-    """Pitch layout with live, selectable text and locally embedded charts."""
+              extra: str = "", *, summary: tuple[str, str] | None = None) -> str:
+    """Pitch layout with live, selectable text and a locally embedded timeline."""
     t, e = TEXT[lang], html.escape
     de = lang == "de"
     sans = "Helvetica,Arial,sans-serif"
@@ -503,7 +476,7 @@ style="max-width:760px;width:100%;background:#f3f0e7;color:#161614;font:16px/1.4
 <div style="font:14px/1.35 {sans};color:#62625b;margin-top:9px">{reply}</div></td></tr></table></td></tr>
 <tr><td class="pad" style="border-top:1px solid #c2bfb5;padding:26px 32px 32px;font:16px/1.48 {sans};color:#161614">
 {extra}{paras}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #c2bfb5;margin-top:22px"><tr>{cells}</tr></table>
-</td></tr>{_distribution_html(rows or [], chart, lang)}</table></td></tr></table></body></html>"""
+</td></tr></table></td></tr></table></body></html>"""
 
 
 def mail_text(rep: dict, ws: dict, link: str, lang: str = LANG) -> str:

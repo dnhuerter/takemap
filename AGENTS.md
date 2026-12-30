@@ -21,7 +21,7 @@ Read this before changing code. Update it in the same pull request when a module
 | `questions.py` | Questions to the user and what takemap learns from the answers |
 | `search.py`, `recall_delivery.py` | Recall: search and mail replies; sending each reply safely |
 | `report_mail.py` | All mail wording and layout, English and German |
-| `timeline.py`, `projectmap.py` | Timeline and charts; project map |
+| `timeline.py`, `projectmap.py` | Timeline; project map |
 | `pages.py` | Local server behind the mail's timeline link: hands out timeline and project map only |
 | `daw.py` | Rough cuts per DAW and AAF |
 | `sources.py`, `shares.py` | Local folders and external drives; shared Drive projects |
@@ -30,7 +30,7 @@ Read this before changing code. Update it in the same pull request when a module
 | `background.py` | One project folder, local or on Drive, in the background: launchd job, retries, notification and mail when it is done |
 | `testrun.py` | Test drive and its report |
 | `benchmarks/spoken.py`, `benchmarks/speak.py` | Test recordings with known mistakes, read by a real run; the synthetic voices behind them. Development only |
-| `macos/core/` | Read-only data for the Mac app. `macos/web/` displays it, `macos/*.swift` is the shell |
+| `macos/core/` | Read-only data for the Mac app. `macos/web/` displays it, `macos/*.swift` is the shell, `macos/icon.py` draws the app icon |
 
 ## Where new code goes
 
