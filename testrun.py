@@ -22,13 +22,13 @@ from pathlib import Path
 
 import config
 from background import AGENTS, settings
+from detection import AUDIO_EXTENSIONS
 
 BASE = Path(__file__).resolve().parent
 CONFIG = config.file()
 CACHE = BASE / ".cache" / "testrun"
 OUT = Path.home() / "Desktop" / "avmapper test run"
-MEDIA = {".wav", ".aif", ".aiff", ".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus",
-         ".mp4", ".mov", ".m4v", ".mxf", ".mts"}
+MEDIA = AUDIO_EXTENSIONS | {".mp4", ".mov", ".m4v", ".mxf", ".mts"}
 ROUGH = {".rpp": "Reaper", ".dawproject": "DAWproject", ".fcpxml": "FCPXML", ".ptx": "Pro Tools"}
 DOT = {"green": "🟢", "yellow": "🟡", "red": "🔴"}
 

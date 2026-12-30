@@ -19,6 +19,7 @@ import detection as e  # noqa: E402
 import editorial  # noqa: E402
 import project_docs as pd  # noqa: E402
 import project_groups  # noqa: E402
+import sources  # noqa: E402
 
 TEXTS = [
     "Hallo und herzlich willkommen zu einer neuen Folge. Heute geht es um Aufnahmen im Studio und unterwegs.",
@@ -238,6 +239,14 @@ def main() -> None:
     for kind, where in (("field_recorder", "Garten"), ("studio", "Studio A"), ("voice_memo", "Handy")):
         rows.append(("Device type and plan", f"Interview 2.2.26.wav from a {kind} → {where}",
                      (pd.match_plan([{"file": "Interview 2.2.26.wav", "source_type": kind}], three) or {}).get("location") == where))
+
+    for head, want in (("Titel: The Last Ferry[a]", "The Last Ferry"), ("Titel:\nEbb, Flood – Which Is It?\nIntro", "Ebb, Flood – Which Is It?"),
+                       ("Vorschläge Titel: The Last Ferry", ""), ("Titel: The Ferry / The Harbour", ""),
+                       ("Titel: The Ferry, The Harbour, The Pier", ""), ("Titel: XXXX", ""), ("Titel: tbc", "")):
+        rows.append(("Episode title", f"{head!r} → {want or 'not decided, file name stays'}",
+                     pd.script_title(f"\ufeffShow\r\nOT: Ferry\r\n{head}\r\nIntro\r\n") == want))
+    rows.append(("File types", "Host.aifc is a recording, like Host.aiff",
+                 all(sources.is_recording({"name": n}, e.AUDIO_EXTENSIONS) for n in ("Host.aifc", "Host.aiff"))))
 
     can_audio = shutil.which("ffmpeg") and (shutil.which("say") or shutil.which("espeak-ng")) and e.ANALYSIS_PYTHON.exists()
     if can_audio:

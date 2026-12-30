@@ -257,6 +257,23 @@ def test_list_names_sessions_by_script_and_checks_only_what_was_recorded():
     assert rows[0]["status"] == "Documents only"  # nothing recorded yet, so no version to check
 
 
+def test_the_title_in_the_script_heads_the_recording_and_the_file_name_stays_below(tmp_path):
+    import hashlib
+    import snapshot
+    names = ["Show – Harbour Pt 1", "Show – Harbour Pt 2", "Show – Dunes"]
+    (tmp_path / "document_texts").mkdir()  # the first script is from an index without titles
+    saved = tmp_path / "document_texts" / (hashlib.sha256(b"one").hexdigest() + ".json")
+    saved.write_text(json.dumps({"text": "Show\nTitel:\nEbb or flow?\nIntro"}))
+    documents = [{"kind": "script", "name": f"scripts/{n}.txt", **d} for n, d in
+                 zip(names, ({"id": "one"}, {"title": "High water"}, {"title": ""}))]
+    titles = snapshot.script_titles(tmp_path, documents)
+    track = {"session": "s", "recorded_at": "2026-03-05T10:00:00", "duration_s": 60}
+    tracks = {"/r/a.wav": dict(track, script=names[0], also=names[1]), "/r/b.wav": dict(track, session="t", script=names[2])}
+    rows = snapshot.summary("P", tracks, [d["name"] for d in documents], {}, {}, 0, True, titles=titles)["rows"]
+    assert {(r["name"], r["file"]) for r in rows} == {
+        ("Ebb or flow? + High water", f"{names[0]} + {names[1]}"), (names[2], "")}
+
+
 def test_a_second_script_in_one_recording_is_named_and_listed(tmp_path):
     import snapshot
     cache, folder, line = tmp_path / ".cache", tmp_path / "edit", "{0} one {0} two {0} three {0} four {0} five {0} six"

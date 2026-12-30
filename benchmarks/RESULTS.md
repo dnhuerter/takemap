@@ -75,6 +75,14 @@
 | Device type and plan | Interview 2.2.26.wav from a field_recorder → Garten | pass |
 | Device type and plan | Interview 2.2.26.wav from a studio → Studio A | pass |
 | Device type and plan | Interview 2.2.26.wav from a voice_memo → Handy | pass |
+| Episode title | 'Titel: The Last Ferry[a]' → The Last Ferry | pass |
+| Episode title | 'Titel:\nEbb, Flood – Which Is It?\nIntro' → Ebb, Flood – Which Is It? | pass |
+| Episode title | 'Vorschläge Titel: The Last Ferry' → not decided, file name stays | pass |
+| Episode title | 'Titel: The Ferry / The Harbour' → not decided, file name stays | pass |
+| Episode title | 'Titel: The Ferry, The Harbour, The Pier' → not decided, file name stays | pass |
+| Episode title | 'Titel: XXXX' → not decided, file name stays | pass |
+| Episode title | 'Titel: tbc' → not decided, file name stays | pass |
+| File types | Host.aifc is a recording, like Host.aiff | pass |
 | Audio | skipped (ffmpeg, speech synthesizer or .venv-analysis missing) | skip |
 
-**73 / 73 passed**
+**81 / 81 passed**

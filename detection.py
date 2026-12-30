@@ -29,9 +29,14 @@ NOISE_FLOOR_MOBILE = float(os.environ.get("AVMAPPER_NOISE_FLOOR_MOBILE", "-40"))
 MOBILE_MAX_S = float(os.environ.get("AVMAPPER_MOBILE_MAX_S", "120"))  # longer than this: heads-up for broadcast use
 
 
+# One list for the nightly run, the app and the editor's folder, so none skips a file that another one shows.
+AUDIO_EXTENSIONS = {".aac", ".aif", ".aifc", ".aiff", ".bwf", ".caf", ".flac", ".m4a", ".mp3", ".oga", ".ogg", ".opus", ".wav", ".wma"}
+
+
 def noise_limit(kind: str | None) -> float:
     return {"studio": NOISE_FLOOR_STUDIO, "messenger": NOISE_FLOOR_MOBILE, "voice_memo": NOISE_FLOOR_MOBILE}.get(
         kind or "", NOISE_FLOOR_OTHER)
+
 
 # Words that devices and apps put into file names; they say nothing about the episode
 GENERIC_TOKENS = {

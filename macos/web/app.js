@@ -480,6 +480,7 @@ function openEpisode(row,track,origin){
   byId('all').lastChild.textContent=current.title;
   byId('episodeMeta').textContent=[row.code,day(track?.date||row.date)].filter(t=>t&&t!=='–').join(' · ');
   byId('episodeTitle').textContent=row.name;
+  byId('episodeFile').textContent=row.file||'';
   fillFile();
   requestDetails();
 }
@@ -511,7 +512,7 @@ function fillFile(){
   const number=takes.find(t=>t.tracks.includes(track))?.number;
   byId('story').replaceChildren(...describe(row,info,number,total).map(t=>{
     const [,start,title]=/^(.* of )script: (?:S\d+E\d+ )?(.+)$/.exec(t)||[];
-    const line=element('p',title===row.name?start+'the script':t);
+    const line=element('p',title===(row.file||row.name)?start+'the script':t);
     if(t===row.status&&/^Check /.test(t))line.className='accent';
     if(info.hint&&/ of script: |^Full recording/.test(t))line.title=info.hint;
     return line;
@@ -1092,6 +1093,7 @@ function changeRecording(direction){
 function episodeRow(r,index){
   const head=element('button',undefined,'row episode-row');
   for(const text of [r.code||r.marker||'–',r.name,day(r.date),fmt(r.seconds),r.status,'↗'])head.append(element('span',text));
+  if(r.file)head.children[1].append(element('small',r.file));
   if(/^Check |^To review/.test(r.status))head.children[4].classList.add('review-status');
   head.lastChild.setAttribute('aria-hidden','true');
   head.setAttribute('aria-controls','episode');
