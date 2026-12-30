@@ -9,6 +9,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import background  # noqa: E402
 import check_new_recordings as c  # noqa: E402
+import drive  # noqa: E402
 import report_mail  # noqa: E402
 
 
@@ -236,7 +237,7 @@ class BackgroundTest(unittest.TestCase):
             return CompletedProcess([], 0)
         with mock.patch.multiple(local_copies, TEMPORARY=True, BATCH=10, RESERVE=0), \
                 mock.patch.object(local_copies.shutil, "disk_usage", return_value=mock.Mock(free=30)), \
-                mock.patch.object(c, "get_drive_service"), mock.patch.object(c, "list_files", return_value=files), \
+                mock.patch.object(drive, "get_drive_service"), mock.patch.object(drive, "list_files", return_value=files), \
                 mock.patch.object(background.subprocess, "run", one):
             background.run(folder, folder)
         self.assertEqual([p for p in self.base.rglob("*") if p.is_symlink() or p.name in sizes and p.parent != self.project], [])
@@ -256,17 +257,17 @@ class BackgroundTest(unittest.TestCase):
     def test_drive_offline_waits_and_lost_access_keeps_the_last_list(self):
         listing = self.base / "list.json"
         listing.write_text('{"name": "Show", "recordings": [{"id": "a"}]}')
-        with mock.patch.object(c, "get_drive_service"), mock.patch.object(c, "walk", side_effect=OSError):
+        with mock.patch.object(drive, "get_drive_service"), mock.patch.object(drive, "walk", side_effect=OSError):
             self.assertIsNone(background.drive_recordings("x", listing))
         gone = c.HttpError(mock.Mock(status=404, reason="gone"), b"")
-        with mock.patch.object(c, "get_drive_service"), mock.patch.object(c, "walk", side_effect=gone):
+        with mock.patch.object(drive, "get_drive_service"), mock.patch.object(drive, "walk", side_effect=gone):
             self.assertEqual(background.drive_recordings("x", listing), [{"id": "a"}])
 
     def test_drive_folder_counts_right_after_the_start(self):
         folder = Path("drive:made-up-folder")
         with mock.patch.object(c, "WHISPER_VENV_PYTHON", self.project), mock.patch.object(background.subprocess, "run"), \
-                mock.patch.object(background, "drive_name", return_value="Show"), mock.patch.object(c, "get_drive_service"), \
-                mock.patch.object(c, "list_files", return_value=[{"id": "a", "name": "a.wav"}, {"id": "b", "name": "b.txt"}]):
+                mock.patch.object(background, "drive_name", return_value="Show"), mock.patch.object(drive, "get_drive_service"), \
+                mock.patch.object(drive, "list_files", return_value=[{"id": "a", "name": "a.wav"}, {"id": "b", "name": "b.txt"}]):
             background.start(folder, folder)
         state = background.status(folder, folder)
         self.assertEqual((state["active"], state["total"], state["done"]), (True, 1, 0))
@@ -283,7 +284,7 @@ class BackgroundTest(unittest.TestCase):
                 ids = [f"file:{self.project / n}" for n in ("a.wav", "b.wav")]
                 (cache / "seen_recordings.json").write_text(json.dumps({"seen_ids": ids}))
             return CompletedProcess([], 0)
-        with mock.patch.object(c, "get_drive_service"), mock.patch.object(c, "walk", side_effect=[OSError, []]), \
+        with mock.patch.object(drive, "get_drive_service"), mock.patch.object(drive, "walk", side_effect=[OSError, []]), \
                 mock.patch.object(background.subprocess, "run", one):
             background.run(self.project, documents)
         background.time.sleep.assert_called_once_with(60)
@@ -295,7 +296,7 @@ class BackgroundTest(unittest.TestCase):
 
     def test_drive_folder_without_access_is_refused_at_the_start(self):
         folder = Path("drive:made-up-folder")
-        with mock.patch.object(c, "WHISPER_VENV_PYTHON", self.project), mock.patch.object(c, "KEY_FILE", self.base / "none"), \
+        with mock.patch.object(c, "WHISPER_VENV_PYTHON", self.project), mock.patch.object(drive, "KEY_FILE", self.base / "none"), \
                 mock.patch.object(background.subprocess, "run") as launchctl, self.assertRaises(SystemExit) as stopped:
             background.start(folder, folder)
         self.assertIn("Share it with", str(stopped.exception))

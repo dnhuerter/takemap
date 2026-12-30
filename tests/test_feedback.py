@@ -7,6 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_new_recordings as scan  # noqa: E402
+import drive  # noqa: E402
 from report_mail import episode_title, feedback_digest, feedback_mail  # noqa: E402
 
 
@@ -68,7 +69,7 @@ class FeedbackTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.multiple(scan, FEEDBACK_STATE_FILE=Path(tmp) / "state.json", notify_macos=mock.Mock(),
                                     transcribe_with_segments=mock.Mock(return_value=[])), \
-                mock.patch.object(scan, "fetch_doc_comments") as fetch, mock.patch.object(scan, "notify_feedback_email") as mail:
+                mock.patch.object(drive, "fetch_doc_comments") as fetch, mock.patch.object(scan, "notify_feedback_email") as mail:
             script = {"id": "doc", "name": "ABC S01 E02 Test"}
             for folder, ids in (("one", ["a"]), ("two", ["a", "b"]), ("three", ["a", "b"])):
                 fetch.return_value = [comment(i) for i in ids]

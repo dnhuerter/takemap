@@ -62,14 +62,14 @@ def drive_settings(folder_id: str) -> dict:
 
 def drive_name(folder_id: str) -> str:
     """Asked once at the start, so that a folder without access is reported right away."""
-    import check_new_recordings as c
+    import drive
     import shares
     try:
-        folder = c.get_drive_service().files().get(fileId=folder_id, fields="name", supportsAllDrives=True).execute(
-            num_retries=c.RETRIES)
+        folder = drive.get_drive_service().files().get(fileId=folder_id, fields="name", supportsAllDrives=True).execute(
+            num_retries=drive.RETRIES)
     except Exception as exc:
         warn("Drive folder not opened", exc)
-        account = read_json(c.KEY_FILE, {}).get("client_email") or "takemap's Drive account"
+        account = read_json(drive.KEY_FILE, {}).get("client_email") or "takemap's Drive account"
         sys.exit(f"takemap cannot open this Drive folder. Share it with {account} as a viewer, or check your connection.")
     return shares.plain_name(folder["name"])
 
@@ -77,13 +77,16 @@ def drive_name(folder_id: str) -> str:
 def drive_recordings(folder_id: str, listing: Path) -> list[dict] | None:
     """Everything with sound in the Drive folder, also saved for status(). None while Drive cannot be reached."""
     import check_new_recordings as c
+    import drive
     from google.auth.exceptions import GoogleAuthError, TransportError
+    from googleapiclient.errors import HttpError
+    from httplib2 import HttpLib2Error
     saved = read_json(listing, {})
     try:
-        files = c.walk(c.get_drive_service(), folder_id)
-    except (c.HttpError, c.HttpLib2Error, OSError, GoogleAuthError) as exc:
+        files = drive.walk(drive.get_drive_service(), folder_id)
+    except (HttpError, HttpLib2Error, OSError, GoogleAuthError) as exc:
         warn("Drive folder not read", exc)
-        refused = (exc.resp.status < 500 and exc.resp.status != 429 if isinstance(exc, c.HttpError)
+        refused = (exc.resp.status < 500 and exc.resp.status != 429 if isinstance(exc, HttpError)
                    else isinstance(exc, GoogleAuthError) and not isinstance(exc, TransportError))
         return saved.get("recordings", []) if refused else None  # refused: the run fails too and says what is still open
     found = [{"id": f["id"]} for f in files if sources.is_recording(f, c.AUDIO_EXTENSIONS | c.VIDEO_EXTENSIONS)]

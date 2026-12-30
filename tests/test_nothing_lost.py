@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import check_new_recordings as scan
+import drive
 import problems
 import project_docs
 import questions
@@ -99,7 +100,7 @@ class NothingLostTest(unittest.TestCase):
             return dest
         files = [{"id": "1", "name": "../../../out.txt", "folder": "../", "mimeType": "text/plain"}]
         script = {"id": "2", "name": str(self.root / "script.txt"), "mimeType": "text/plain"}
-        with mock.patch.object(scan, "download_file", download), mock.patch.object(scan, "walk", return_value=files), \
+        with mock.patch.object(drive, "download_file", download), mock.patch.object(drive, "walk", return_value=files), \
                 mock.patch.object(scan, "transcribe_with_segments", return_value=[]):
             index = scan.load_project_index(None)
             self.process({}, side_effect=lambda *a: {"_script": script})

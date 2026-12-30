@@ -6,6 +6,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_new_recordings as cnr  # noqa: E402
+import drive  # noqa: E402
 from googleapiclient.errors import HttpError  # noqa: E402
 
 
@@ -23,7 +24,7 @@ class DriveHiccupTest(unittest.TestCase):
 
         items = [{"id": "bad", "name": "a.wav"}, {"id": "ok", "name": "b.wav"}]
         seen: set = set()
-        with mock.patch.object(cnr, "download_file", download), \
+        with mock.patch.object(drive, "download_file", download), \
                 mock.patch.object(cnr, "transcribe_with_segments", return_value=[]), \
                 mock.patch.object(cnr, "describe", return_value={"_script": None}), \
                 mock.patch.object(cnr, "notify_macos") as notify:
@@ -47,7 +48,7 @@ class DriveHiccupTest(unittest.TestCase):
         self.enterContext(mock.patch.object(cnr, "gather_sources", return_value=(items, [], {})))
         self.enterContext(mock.patch.object(cnr, "load_context", return_value=({}, [], [], {})))
         self.enterContext(mock.patch.object(cnr, "send_heads_ups", return_value=[]))
-        self.enterContext(mock.patch.object(cnr, "download_file", download))
+        self.enterContext(mock.patch.object(drive, "download_file", download))
         self.enterContext(mock.patch.object(cnr, "transcribe_with_segments", return_value=[]))
         self.enterContext(mock.patch.object(cnr, "describe", side_effect=lambda *args: {"_script": None}))
         self.enterContext(mock.patch.object(cnr, "assign_sessions", return_value=([], {}, None)))
@@ -81,10 +82,10 @@ class DriveHiccupTest(unittest.TestCase):
         self.assertIn("one.wav", notify.call_args.args[1])
 
     def test_drive_client_retries_each_chunk(self):
-        with mock.patch.object(cnr, "MediaIoBaseDownload") as downloader:
+        with mock.patch.object(drive, "MediaIoBaseDownload") as downloader:
             chunk = downloader.return_value.next_chunk
             chunk.side_effect = [(None, False), (None, True)]
-            cnr.download_file(mock.Mock(), "item", self.root / "out.wav")
+            drive.download_file(mock.Mock(), "item", self.root / "out.wav")
         self.assertEqual(chunk.call_args_list, [mock.call(num_retries=3)] * 2)
 
     def test_interrupted_run_keeps_complete_downloads_only(self):
@@ -102,7 +103,7 @@ class DriveHiccupTest(unittest.TestCase):
         self.enterContext(mock.patch.object(cnr, "transcribe_with_segments", return_value=[]))
         self.enterContext(mock.patch.object(cnr, "describe", side_effect=lambda *args: {"_script": None}))
         self.enterContext(mock.patch.object(cnr, "notify_macos"))
-        with mock.patch.object(cnr, "MediaIoBaseDownload", side_effect=client) as downloader:
+        with mock.patch.object(drive, "MediaIoBaseDownload", side_effect=client) as downloader:
             lost = True
             self.assertEqual(cnr.process_new(mock.Mock(), [item], [], set()), [])
             self.assertFalse(target.exists())
