@@ -352,6 +352,7 @@ def fixed_parts(cache, archive, code, body):
 def script_line(title, share, remaining, body=(), said=()):
     """How much of the script is on the recording, one statement per line. Naming passages needs the script text."""
     title = pretty(title)
+    plain = lambda p: re.sub('[„“”"«»]','',p).split()  # noqa: E731  quoted once is enough
     if share>=.9 and not remaining:
         return 'Full recording of script: '+title
     if share<.1:
@@ -363,10 +364,10 @@ def script_line(title, share, remaining, body=(), said=()):
     if missing:
         size = lambda g: sum(len(p.split()) for p in body[g[0]:g[1]+1])  # noqa: E731
         shown = sorted(sorted(missing,key=size,reverse=True)[:2])
-        lines.append('Missing: '+', '.join('“'+' '.join(body[a].split()[:5]).rstrip(',.:;–- ')+' …”' for a,_ in shown)
+        lines.append('Missing: '+', '.join('“'+' '.join(plain(body[a])[:5]).rstrip(',.:;–- ')+' …”' for a,_ in shown)
                      +(f' and {len(missing)-2} more' if len(missing)>2 else ''))
     if remaining and last:
-        lines.insert(1,'Ended after “… '+' '.join(body[last-1].split()[-5:]).rstrip('.')+'”')
+        lines.insert(1,'Ended after “… '+' '.join(plain(body[last-1])[-5:]).rstrip('.')+'”')
     return '\n'.join(lines)
 
 

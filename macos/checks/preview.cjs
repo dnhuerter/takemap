@@ -237,6 +237,14 @@ if(width>670){
   if(width>1000)assert.equal(new Set(edges).size,1,'flush '+edges);
   const top=s=>page.locator(s).evaluate(n=>n.getBoundingClientRect().top);
   assert(await top('#episodeContent hr')<=await top('#heads')&&await top('#episodeContent hr')<=await top('#lanes'),'guide line above files and tracks');
+  const box=s=>page.locator(s).first().evaluate(n=>{const b=n.getBoundingClientRect();return [b.left,b.right,b.top+b.height/2].map(Math.round)});
+  const [file,lead,region]=[await box('#heads .file.head'),await box('#lanes .lead'),await box('#lanes .region')];
+  const off=[lead[0]-file[1],lead[1]-region[0],lead[2]-file[2]];
+  assert(off.every(d=>Math.abs(d)<=1),'dashed line from the file to its waveform '+off);
+  if(width>1000){
+    const crumb=await box('#crumb'),stage=await box('#stage');
+    assert.deepEqual([crumb[0],crumb[1],(await box('#fileReset'))[1]],[stage[0]-20,stage[1]+20,stage[1]+20],'header ends at the upright lines');
+  }
   assert.equal(tops[0].length,1);
   assert.deepEqual(tops[0],tops[1],'files level with their lanes');
 }
@@ -358,8 +366,6 @@ assert.equal(await page.locator('#episodeTitle').textContent(),'Second attempt')
 if(width>1000){
   const columns=await page.evaluate(()=>['facts','stage','transcript'].map(id=>document.getElementById(id).getBoundingClientRect().left));
   assert(columns[0]<columns[1]&&columns[1]<columns[2],'three columns '+columns);
-  const name=await page.locator('#all b').evaluate(b=>b.getBoundingClientRect().left);
-  assert(Math.abs(name-columns[1])<1,'project name above the title '+name+' '+columns[1]);
 }
 assert.equal(await page.locator('#files .file,#heads .file').count(),2);
 assert.match(await page.locator('#facts dl').textContent(),/^Length(\d+:)?\d\d:\d\dQuality/);
