@@ -39,13 +39,13 @@ import timeline
 import word_times
 import workers
 import workspace as workspace_scan
-from detection import (ANALYSIS_PYTHON, FFMPEG, chain_takes, confidence, describe, group_sessions, guess_person, learn, link_double_enders,
-                       multitrack_check, parse_name, remember, script_fidelity, speakers, tokenize_name, track_key)
+from detection import (ANALYSIS_PYTHON, FFMPEG, chain_takes, confidence, describe, follow_script, group_sessions, guess_person, learn, link_double_enders,
+                       multitrack_check, parse_name, remember, speakers, tokenize_name, track_key)
 from problems import announce_stop, notify_macos, warn
 from project_docs import (build_index, match_by_name, match_plan, missed_recordings, open_points, plan_check, plan_question,
                           production_memory, read_text, setup_check)
 from report_mail import (LANG, TEXT, display_name, drives_text, feedback_digest, feedback_mail, headline,
-                         mail_html, marks, missed_text, plain_html, session_text, status_text, stopped_text, story, subject,
+                         mail_html, marks, missed_text, plain_html, script_part, session_text, status_text, stopped_text, story, subject,
                          unread_text, update_summary)
 from storage import atomic_text, index_lock, read_json
 
@@ -778,7 +778,7 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
             kind = "studio_interview"
         if all(r.get("source_app") == "whatsapp" for r in reps):
             kind = "whatsapp"
-        new.append((kind, [n for n in people if n], reps[0].get("recorded_at")))
+        new.append((kind, [n for n in people if n], reps[0].get("recorded_at"), script_part(reps)))
     figures = timeline.status(archive)
     store = questions.load(CACHE_DIR)
     counts = questions.counts(processed, store, missing + sum(len((p.get("plan") or {}).get("missing") or []) for p in processed))
@@ -793,15 +793,15 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
     html_text = "\n\n――――――――――\n\n".join(parts) + "\n\n" + status_text(figures, project or {}, date.today(), archive=False)
     html_body = mail_html(title, html_text, figures, url, bool(picture), lang=LANG,
                           extra=questions.checklist_html(checks or [], counts, archive, LANG),
-                          summary=update_summary([k for k, _, _ in new], len(processed), LANG))
+                          summary=update_summary([n[0] for n in new], len(processed), LANG))
     send_or_keep(subject(shown), body, picture, html_body)
 
 
-def notify_feedback_email(episode_name: str, entries: list[dict]) -> None:
+def notify_feedback_email(script: dict, entries: list[dict]) -> None:
     items = feedback_digest(entries, RECEIVER_NAME)
     if not items:  # only resolved points or notes for someone else: no mail
         return
-    subj, text, html_body = feedback_mail(episode_name, items)
+    subj, text, html_body = feedback_mail(script.get("name") or "", items, link=script.get("webViewLink") or f"https://drive.google.com/open?id={script['id']}")
     send_or_keep(subj, text, html_body=html_body)
 
 
@@ -827,6 +827,7 @@ def sync_episode_feedback(
     ep_key = str(ep_dir.resolve())
     ep_state = state.setdefault("episodes", {}).setdefault(ep_key, {"known_comment_ids": []})
     known_ids = set(ep_state.get("known_comment_ids", []))
+    told = {i for e in state["episodes"].values() for i in e.get("known_comment_ids", [])}  # a new folder makes no comment new
 
     raw_comments = [dict(c, _for=v.get("owner")) for v in versions or [{"id": script_file_info["id"]}]
                     for c in fetch_doc_comments(service, v["id"])]
@@ -871,14 +872,14 @@ def sync_episode_feedback(
             "window": window,
             "anchor_source": anchor_source,
             "resolved": bool(c.get("resolved", False)),
-            "is_new": not is_initial_run,
+            "is_new": not is_initial_run and c["id"] not in told,
+            "created": local_time(c["createdTime"]) if c.get("createdTime") else "",
             "sort_sec": sort_sec,
             "for": c.get("_for"),
         }
         newly_formatted.append({"text": format_feedback_block(entry), "sort_sec": sort_sec})
         entries.append(entry)
-        if not is_initial_run:
-            new_count += 1
+        new_count += entry["is_new"]
 
     ep_state["known_comment_ids"] = sorted(known_ids)
     ep_state["script_id"] = script_file_info["id"]
@@ -890,14 +891,11 @@ def sync_episode_feedback(
     write_sorted_feedback_file(feedback_file, combined)
     save_feedback_state(state)
 
-    if not is_initial_run and new_count > 0:
-        notify_feedback_email(ep_dir.name, entries)
+    if new_count > 0:
+        notify_feedback_email(script_file_info, [e for e in entries if e["is_new"]])
         notify_macos("takemap", f"{new_count} new feedback markers for {ep_dir.name}")
 
-    return {
-        "feedback_file": str(feedback_file),
-        "new_count": new_count,
-    }
+    return {"feedback_file": str(feedback_file), "new_count": new_count}
 
 
 def load_seen_state() -> dict:
@@ -1087,7 +1085,7 @@ def process_new(service, new_items: list[dict], scripts: list[dict], seen_ids: s
             local_script = matched_script["path"]
             script_text = read_text(local_script) or None
 
-        report["script_fidelity"] = script_fidelity(segments, script_text)
+        report["script_fidelity"], report["script_passage"] = follow_script(segments, script_text)
         seen_ids.add(file_id)
         attempts.pop(file_id, None)
         attempts.pop("text:" + file_id, None)

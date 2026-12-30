@@ -62,7 +62,7 @@ class TimelineTest(unittest.TestCase):
         self.assertIn('src="cid:timeline"', page)
         self.assertIn('<a href="http://localhost:8765/timeline.html"><img', page)  # Gmail keeps http links, not file://
         self.assertIn("<hr", page)
-        self.assertIn(">3</div><div style=\"font-size:13px;color:#6b675e\">sessions", page)
+        self.assertIn(">3</div><div style=\"font-size:14px;color:#625f58\">sessions", page)
 
     def test_unassigned_session(self):
         archive = {"/rec/a.m4a": {"kind": "memo", "unassigned": True, "story": "One person talks, outside in the street."},

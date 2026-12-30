@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import html
 import re
+from collections import Counter
 from datetime import date, datetime
 
 import config
-from detection import _track_base, advice, light, track_key
+from detection import _track_base, advice, code, light, parse_name, reads_script, track_key
 
 LANG = config.get("AVMAPPER_MAIL_LANG", default="en")
 
@@ -33,6 +34,8 @@ TEXT = {
         "synced": "Lined up across devices: {items}.", "by_clock": " (by the clocks only)", "drift": ", drift {d} ms/h",
         "quality": "Quality {word}", "sounds_like": "Sounds", "like": " like {place}",
         "cut_off": "May end mid-sentence.", "complete": "The last sentence sounds complete.",
+        "script_part": "part {n} of the script for {episode}", "passage": "It covers the script {a} {b}.",
+        "from": ("from the start", "from about {:.0%}"), "to": ("to the end", "to about {:.0%}"),
         "script": "Matches the script “{name}”", "literal": " and follows it almost word for word",
         "partly": " and follows it to {pct}", "name_only": " (matched by file name only).",
         "no_script": "No script assigned", "no_match": "no script name matches",
@@ -47,7 +50,8 @@ TEXT = {
         "update": "Update on the recording from {day}: new files have landed.",
         "update_nodate": "New files have landed.",
         "interview_files": "The {device} files belong to an interview: {n} voice tracks are there ({tracks})",
-        "planned_interview": "The {device} files belong to the planned interview{place}: {tracks} {are} there",
+        "planned_interview": "The {device} belong{s} to {the} interview{place}: {tracks} {are} there",
+        "files": ("file", "files"), "belong": ("s", ""), "the": ("an", "the planned"),
         "dn": {"content": {"speech": "voice track", "ambience": "ambience"}, "other": "recording",
                "source": {"studio": "studio", "field_recorder": "field recorder", "voice_memo": "voice memo",
                           "messenger": "messenger", "remote": "remote", "camera": "camera"}, "mic": "mic {n}",
@@ -151,6 +155,8 @@ TEXT = {
         "synced": "Geräteübergreifend angelegt: {items}.", "by_clock": " (nur nach Uhrzeit)", "drift": ", Drift {d} ms/h",
         "quality": "Qualität {word}", "sounds_like": "Klingt", "like": " nach {place}",
         "cut_off": "Endet möglicherweise mitten im Satz.", "complete": "Der letzte Satz klingt vollständig.",
+        "script_part": "Teil {n} des Skripts zu {episode}", "passage": "Eingesprochen ist das Skript {a} {b}.",
+        "from": ("vom Anfang", "von etwa {:.0%}"), "to": ("bis zum Ende", "bis etwa {:.0%}"),
         "script": "Passt zum Skript „{name}“", "literal": " und folgt ihm fast wörtlich",
         "partly": " und folgt ihm zu {pct}", "name_only": " (nur über den Dateinamen zugeordnet).",
         "no_script": "Kein Skript zugeordnet", "no_match": "kein Skriptname passt",
@@ -165,7 +171,8 @@ TEXT = {
         "update": "Update zur Aufnahme vom {day}: Neue Files sind gelandet.",
         "update_nodate": "Neue Files sind gelandet.",
         "interview_files": "Die {device}-Dateien gehören zu einem Interview: {n} Sprecherspuren sind da ({tracks})",
-        "planned_interview": "Die {device}-Dateien gehören zum geplanten Interview{place}: {tracks} {are} da",
+        "planned_interview": "Die {device} gehör{s} {the} Interview{place}: {tracks} {are} da",
+        "files": ("Datei", "Dateien"), "belong": ("t", "en"), "the": ("zu einem", "zum geplanten"),
         "dn": {"content": {"speech": "Sprecherspur", "ambience": "Atmo"}, "other": "Aufnahme",
                "source": {"studio": "Studio", "field_recorder": "Feldrekorder", "voice_memo": "Sprachmemo",
                           "messenger": "Messenger", "remote": "Remote", "camera": "Kamera"}, "mic": "Mic {n}",
@@ -283,10 +290,11 @@ def display_name(rep: dict, person: dict | None = None, lang: str = LANG) -> str
     """Readable track name for index, mail and folders, e.g. "Person A, voice track, studio, mic 1".
     The original file keeps its name and place; this name only points to it."""
     t = TEXT[lang]["dn"]
+    add = rep.get("name_parts") or {}
     mic = re.fullmatch(r"(?:tr|mic|ch)(\d+)", _track(rep["file"]).lower())
     parts = [(person or {}).get("name"), t["content"].get(rep.get("content"), t["other"]),
              t["source"].get(rep.get("source_type")), t["mic"].format(n=int(mic.group(1))) if mic else None,
-             t["addition"].get((rep.get("name_parts") or {}).get("addition"))]
+             f"{t['addition']['part']} {int(add['part'])}" if add.get("part") else t["addition"].get(add.get("addition"))]
     return ", ".join(p for p in parts if p)
 
 
@@ -308,14 +316,23 @@ def story(rep: dict, t: dict) -> str | None:
     return (line.lstrip(", ")[:1].upper() + line.lstrip(", ")[1:] + ".") if line else None
 
 
-def headline(sessions: int, new: list[tuple[str, list[str], str | None]], lang: str = LANG) -> str:
+def script_part(reps: list[dict], lang: str = LANG) -> str | None:
+    """"part 2 of the script for S5E6", if that is what this session is."""
+    speech = next((r for r in reps if r.get("content") == "speech"), None)
+    parts = (speech or {}).get("name_parts") or {}
+    if not (parts.get("part") and parts.get("code") and reads_script(reps)):
+        return None
+    return TEXT[lang]["script_part"].format(n=int(parts["part"]), episode=code(parts["code"]))
+
+
+def headline(sessions: int, new: list[tuple], lang: str = LANG) -> str:
     """Top of the update mail as a story: "The archive holds 7 sessions. Person A recorded a new studio interview
     with Person B on Saturday." new = [(kind, people in track order, recorded_at)], kind as on the timeline
-    (plus "studio_interview"). The first person is the one who recorded, the others are with them."""
+    (plus "studio_interview"), optionally with the words to use instead (script_part). The first person is the one who recorded, the others are with them."""
     t = TEXT[lang]
     out = [t["head_archive_one" if sessions == 1 else "head_archive"].format(n=sessions)]
-    for kind, people, when in new[:3]:
-        what = t["head_kind"].get(kind, t["head_kind"]["other"])
+    for kind, people, when, *words in new[:3]:
+        what = next(filter(None, words), None) or t["head_kind"].get(kind, t["head_kind"]["other"])
         day = t["head_day"].format(day=t["weekdays"][date.fromisoformat(when[:10]).weekday()]) if when else ""
         if people:
             with_ = t["head_with"].format(b=t["head_and"].join(people[1:])) if people[1:] else ""
@@ -394,10 +411,10 @@ def crumbs(escaped: str) -> str:
     def trail(m: re.Match) -> str:
         parts = [x.strip() for x in m.group(0).rstrip(" .").split("/") if x.strip()]
         shown = parts[-3:-1] + [episode_title(parts[-1])] if parts else []
-        chips = ' <span style="color:#b5b0a4">›</span> '.join(shown[:-1] + [f"<b>{shown[-1]}</b>"]) if shown else ""
-        return (f'<span title="{m.group(0)}" style="display:inline-block;background:#efece3;border-radius:6px;'
-                f'padding:2px 8px;font-size:13px;color:#3d3a33">📁 {chips}</span>')
-    escaped = re.sub(r"(?:Link: )?(https?://[^\s<]+)", lambda m: f'<a href="{m.group(1)}" style="color:#141413">'
+        chips = ' <span style="color:#a5a196">›</span> '.join(shown[:-1] + [f"<b>{shown[-1]}</b>"]) if shown else ""
+        return (f'<span title="{m.group(0)}" style="display:inline-block;background:{SAND};border-radius:6px;'
+                f'padding:2px 8px;font-size:13px;color:{INK}">📁 {chips}</span>')
+    escaped = re.sub(r"(?:Link: )?(https?://[^\s<]+)", lambda m: f'<a href="{m.group(1)}" style="color:{RED}">'
                      + "Link</a>", escaped)  # a word to click, never a bare URL
     return re.sub(r"/(?:Users|Volumes|home)/[^\n<]+", trail, escaped)  # shortcut: a path runs to the end of its line
 
@@ -423,60 +440,64 @@ def update_summary(kinds: list[str], count: int, lang: str = LANG) -> tuple[str,
     return first, second
 
 
-def mail_html(title: str, body: str, figures: dict, timeline_url: str, picture: bool, lang: str = LANG,
-              extra: str = "", *, summary: tuple[str, str] | None = None) -> str:
-    """Pitch layout with live, selectable text and a locally embedded timeline."""
-    t, e = TEXT[lang], html.escape
-    de = lang == "de"
-    sans = "Helvetica,Arial,sans-serif"
-    mono = "Menlo,Consolas,monospace"
-    paras = "".join('<hr style="border:0;border-top:1px solid #c2bfb5;margin:24px 0">' if p.startswith("――") else
-                    f'<p style="margin:0 0 16px">{crumbs(e(p)).replace(chr(10), "<br>")}</p>'
-                    for p in body.strip().split("\n\n") if p.strip())
-    hours = f"{figures['hours']:.1f}"
-    nums = (figures["sessions"], hours.replace(".", ",") if de else hours, figures["tracks"])
-    cells = "".join(f'<td width="33%" style="padding:16px 8px 0 0;vertical-align:top"><div style="font:30px/1.1 {sans};'
-                    f'color:#161614">{n}</div><div style="font-size:13px;color:#6b675e">{e(lab)}</div></td>'
-                    for n, lab in zip(nums, t["figures"]))
-    heading = "Was ist dazugekommen?" if de else "What’s new in the archive?"
-    kicker = "Neue Aufnahmen" if de else "New recordings"
-    recall = "Rückfrage ans Archiv" if de else "Ask the archive"
-    example = "„Welche Folgen sind gemastert?“" if de else "“Which episodes are mastered?”"
-    reply = ("Antworte auf diese Mail, um im Projekt zu suchen." if de else
-             "Reply to this email to search the project.")
-    alt = "Neue Aufnahmen in Rot auf der Zeitleiste" if de else "New recordings in red on the timeline"
-    pic = (f'<img src="cid:timeline" width="348" alt="{alt}" style="display:block;width:100%;max-width:660px;border:0">') if picture else ""
-    if pic and timeline_url:
-        pic = f'<a href="{e(timeline_url)}">{pic}</a>'
-    link = (f'<div style="border-top:1px solid #c2bfb5;margin-top:22px;padding-top:12px">'
-            f'<a href="{e(timeline_url)}" style="color:#be2616;text-decoration:none">'
-            f'{"In der Zeitleiste öffnen" if de else "Open the timeline"} &nbsp;→</a></div>') if timeline_url else ""
-    lead = (f'<div style="font:italic 34px/1.12 Georgia,serif;color:#be2616">{e(summary[0])}</div>'
-            f'<div style="font:28px/1.12 {sans};letter-spacing:-.7px;margin:2px 0 16px">{e(summary[1])}</div>') if summary else ""
-    return f"""<!DOCTYPE html><html lang="{e(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+SANS = "'Schibsted Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif"  # the app's typeface where it is installed
+INK, RED, SAND, PAPER, LINE, SOFT = "#161614", "#be2616", "#e6e1d3", "#f3f0e7", "#c3bfb5", "#625f58"  # as in macos/web/style.css
+
+
+def shell(content: str, aside: str = "", lang: str = LANG) -> str:
+    """The frame of every mail, in the look of the Mac app: sand header, paper, one typeface, few lines."""
+    return f"""<!DOCTYPE html><html lang="{html.escape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>@media only screen and (max-width:640px) {{
 .stack {{display:block!important;width:100%!important;padding:0 0 20px!important}}
-.pad {{padding:22px 19px!important}} .heading {{font-size:32px!important}}
-}}</style></head><body style="margin:0;background:#e6e3db">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="760" cellpadding="0" cellspacing="0" bgcolor="#f3f0e7"
-style="max-width:760px;width:100%;background:#f3f0e7;color:#161614;font:16px/1.48 {sans};overflow-wrap:anywhere">
-<tr><td class="pad" style="padding:26px 32px 32px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #aba89f">
-<tr><td style="font:bold 19px {sans};letter-spacing:-.8px;padding-bottom:12px">takemap</td>
-<td align="right" style="font:11px {mono};text-transform:uppercase;padding-bottom:12px">{kicker}</td></tr></table>
-<h1 class="heading" style="font:400 42px/1.05 {sans};letter-spacing:-1.6px;margin:24px 0 28px">{heading}</h1>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font:16px/1.4 {sans};color:#161614"><tr>
-<td class="stack" width="50%" style="vertical-align:top;padding-right:24px">
-<div style="font:12px/1.4 {mono};color:#62625b;margin:4px 0 14px">{datetime.now():%d.%m.%Y &nbsp; / &nbsp; %H:%M}</div>
-{lead}<div>{e(title)}</div>{link}</td>
-<td class="stack" width="50%" style="vertical-align:top;border-top:1px solid #aba89f;padding-top:6px">
-{pic}<div style="font:11px {mono};color:#62625b;text-transform:uppercase;margin:16px 0 10px">{recall}</div>
-<div style="font:italic 21px/1.18 Georgia,serif">{example}</div>
-<div style="font:14px/1.35 {sans};color:#62625b;margin-top:9px">{reply}</div></td></tr></table></td></tr>
-<tr><td class="pad" style="border-top:1px solid #c2bfb5;padding:26px 32px 32px;font:16px/1.48 {sans};color:#161614">
-{extra}{paras}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #c2bfb5;margin-top:22px"><tr>{cells}</tr></table>
-</td></tr></table></td></tr></table></body></html>"""
+.pad {{padding-left:19px!important;padding-right:19px!important}} .heading {{font-size:32px!important}}
+}}</style></head><body style="margin:0;background:{PAPER}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PAPER}"><tr><td align="center">
+<table role="presentation" width="720" cellpadding="0" cellspacing="0" style="max-width:720px;width:100%;color:{INK};font:16px/1.5 {SANS};overflow-wrap:anywhere">
+<tr><td class="pad" bgcolor="{SAND}" style="padding:13px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="font:bold 20px/1 {SANS};letter-spacing:-.8px;color:{INK}">takemap</td>
+<td align="right" style="font:14px/1 {SANS};color:{SOFT}">{html.escape(aside)}</td></tr></table></td></tr>
+<tr><td class="pad" style="padding:32px 32px 44px">{content}</td></tr></table></td></tr></table></body></html>"""
+
+
+def heading(text: str) -> str:
+    return (f'<h1 class="heading" style="font:bold 40px/1.05 {SANS};letter-spacing:-1.6px;color:{INK};margin:0 0 24px">'
+            f'{html.escape(text)}</h1>')
+
+
+def paragraphs(body: str) -> str:
+    return "".join(f'<hr style="border:0;border-top:1px solid {LINE};margin:26px 0">' if p.startswith("――") else
+                   f'<p style="margin:0 0 16px">{crumbs(html.escape(p)).replace(chr(10), "<br>")}</p>'
+                   for p in body.strip().split("\n\n") if p.strip())
+
+
+def mail_html(title: str, body: str, figures: dict, timeline_url: str, picture: bool, lang: str = LANG,
+              extra: str = "", *, summary: tuple[str, str] | None = None) -> str:
+    """The update mail: what is new next to the timeline, then the check list, the sessions and the archive in figures."""
+    t, e = TEXT[lang], html.escape
+    de = lang == "de"
+    hours = f"{figures['hours']:.1f}"
+    nums = (figures["sessions"], hours.replace(".", ",") if de else hours, figures["tracks"])
+    cells = "".join(f'<td width="33%" style="padding:18px 8px 0 0;vertical-align:top"><div style="font:bold 28px/1.1 {SANS};'
+                    f'letter-spacing:-1px">{n}</div><div style="font-size:14px;color:{SOFT}">{e(lab)}</div></td>'
+                    for n, lab in zip(nums, t["figures"]))
+    example = "„Welche Folgen sind gemastert?“" if de else "“Which episodes are mastered?”"
+    reply = ("Antworte auf diese Mail, um im Projekt zu suchen, zum Beispiel:" if de else
+             "Reply to this email to search the project, for example:")
+    alt = "Neue Aufnahmen in Rot auf der Zeitleiste" if de else "New recordings in red on the timeline"
+    pic = (f'<img src="cid:timeline" width="316" alt="{alt}" style="display:block;width:100%;max-width:660px;border:0">') if picture else ""
+    if pic and timeline_url:
+        pic = f'<a href="{e(timeline_url)}">{pic}</a>'
+    link = (f'<div style="margin-top:16px"><a href="{e(timeline_url)}" style="color:{RED};text-decoration:none">'
+            f'{"In der Zeitleiste öffnen" if de else "Open the timeline"} &nbsp;→</a></div>') if timeline_url else ""
+    lead = (f'<div style="font:bold 24px/1.2 {SANS};letter-spacing:-.6px;margin:0 0 12px"><span style="color:{RED}">{e(summary[0])}</span>'
+            f'<br>{e(summary[1])}</div>') if summary else ""
+    return shell(f"""{heading("Was ist dazugekommen?" if de else "What’s new in the archive?")}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font:16px/1.5 {SANS};color:{INK}"><tr>
+<td class="stack" width="50%" style="vertical-align:top;padding-right:24px">{lead}<div>{e(title)}</div>{link}</td>
+<td class="stack" width="50%" style="vertical-align:top">{pic}</td></tr></table>
+<div style="border-top:1px solid {LINE};margin:28px 0 26px"></div>
+{extra}{paragraphs(body)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {LINE};margin-top:26px"><tr>{cells}</tr></table>
+<p style="margin:28px 0 0;color:{SOFT}">{reply}<br><span style="color:{INK}">{example}</span></p>""", f"{datetime.now():%d.%m.%Y, %H:%M}", lang)
 
 
 def mail_text(rep: dict, ws: dict, link: str, lang: str = LANG) -> str:
@@ -531,6 +552,9 @@ def mail_text(rep: dict, ws: dict, link: str, lang: str = LANG) -> str:
             how = f". Textähnlichkeit mit dem Transkript {fid:.0%}" if lang == "de" else f". Transcript similarity {fid:.0%}"
         out.append(t["script"].format(name=rep["script"]) + how +
                    (t["name_only"] if rep.get("stage") == "C" and fid is None else "."))
+        a, b = rep.get("script_passage") or (0, 1)
+        if reads_script([rep]) and (a > .1 or b < .9):  # a script starts with notes and ends with sources
+            out.append(t["passage"].format(a=t["from"][a > .1].format(a), b=t["to"][b < .9].format(b)))
     else:
         reason = rep.get("reason") or {}
         why = t["tie"].format(names=", ".join(reason["names"])) if reason.get("code") == "tie" else t["no_match"]
@@ -591,8 +615,11 @@ def session_text(reps: list[dict], ws: dict, links: list[str], lang: str = LANG,
         place = (plan.get("entry") or {}).get("location")
         tracks = [lab(track_key(r)) if track_key(r) in shown or track_key(r) not in names
                   else t["track_of"].format(name=names[track_key(r)]["name"], track=_track(r["file"])) for r in voices]
-        line = t["planned_interview"].format(device=dev or "Zoom", place=t["at"].format(place=place) if place else "",
-                                             tracks=" & ".join(tracks), are=t["are"][len(voices) > 1])
+        files = t["files"][len(reps) > 1]
+        line = t["planned_interview"].format(device=f"{dev}{'-' if lang == 'de' else ' '}{files}" if dev else files,
+                                             s=t["belong"][len(reps) > 1], place=t["at"].format(place=place) if place else "",
+                                             tracks=" & ".join(tracks), are=t["are"][len(voices) > 1],
+                                             the=t["the"][(plan.get("entry") or {}).get("matched_by") not in ("script", "memory")])
     else:
         line = t["interview_files"].format(device=dev or "Zoom", n=len(voices), tracks=", ".join(lab(track_key(r)) for r in voices))
     if amb:
@@ -638,21 +665,24 @@ def session_text(reps: list[dict], ws: dict, links: list[str], lang: str = LANG,
 
 
 FEEDBACK_TEXT = {
-    "en": {"subject": "[takemap] {n} notes on {episode}", "kicker": "takemap · script feedback · {when}",
-           "title": "{n} new notes on {episode}",
-           "intro": "{who} commented the script. For you: {parts}. Done and private notes are left out.",
+    "en": {"subject": "[takemap] {comments} on {script}", "n": ("1 new comment", "{n} new comments"), "one": "one new comment",
+           "episode": "episode {n}", "script": "the script", "script_of": "the script of {episode}",
+           "commented": "{who} commented on {script}{day}: “{title}”", "wrote": "{who} wrote {comments}", "wrote_more": "{who} {n}",
+           "days": (" today, {day}", " yesterday, {day}", " on {day}"), "latest": ", most recently{day}", "and": " and ",
+           "new": "These are the new ones. Done and private notes and messages to others are left out.",
            "more": "All points with timecodes are in Feedback_Marker.txt in the edit folder.",
-           "groups": {"sound": "sound", "pronunciation": "pronunciation", "note": "other notes"},
            "headings": {"sound": "Sound", "pronunciation": "Pronunciation", "note": "Notes"}},
-    "de": {"subject": "[takemap] {n} Anmerkungen zu {episode}", "kicker": "takemap · Skript-Feedback · {when}",
-           "title": "{n} neue Anmerkungen zu {episode}",
-           "intro": "{who} hat das Skript kommentiert. Für dich: {parts}. Erledigtes und private Notizen sind raus.",
+    "de": {"subject": "[takemap] {comments} zu {script}", "n": ("1 neuer Kommentar", "{n} neue Kommentare"), "one": "einen neuen Kommentar",
+           "episode": "Episode {n}", "script": "das Skript", "script_of": "das Skript von {episode}",
+           "commented": "{who} {has}{day} {script} kommentiert: „{title}“", "wrote": "{who} hat {comments} geschrieben", "wrote_more": "{who} {n}",
+           "days": (" heute, am {day},", " gestern, am {day},", " am {day}"), "latest": " zuletzt{day}", "and": " und ",
+           "new": "Das sind die neuen. Erledigtes, private Notizen und Nachrichten an andere sind raus.",
            "more": "Alle Punkte mit Timecode stehen in Feedback_Marker.txt im Edit-Ordner.",
-           "groups": {"sound": "Sound", "pronunciation": "Aussprache", "note": "sonstige Hinweise"},
            "headings": {"sound": "Sound", "pronunciation": "Aussprache", "note": "Hinweise"}},
 }
 _KINDS = {"sound": "sound", "ton": "sound", "musik": "sound", "music": "sound",
           "aussprache": "pronunciation", "pronunciation": "pronunciation"}
+_ABOUT_SOUND = re.compile(r"\b(?:sounds?|klang\w*|drones?|musikbett|soundscape)\b", re.I)  # an unlabelled wish for the sound
 
 
 def episode_title(folder: str) -> str:
@@ -662,30 +692,57 @@ def episode_title(folder: str) -> str:
     return re.sub(r"\s+", " ", name.replace("_", " ")).strip()
 
 
+def _norm(s: str | None) -> str:
+    return re.sub(r"\W+", " ", s or "").strip().lower()
+
+
+def _addressees(entries: list[dict], receiver: str) -> tuple[set[str], set[str]]:
+    """First names and mail addresses that comments are addressed to and that are not the receiver's."""
+    names = {_norm(n) for e in entries for n in re.findall(r"(?<!\S)@([^\W\d_]+)(?![\w.@-])", e.get("content") or "")}
+    names |= {_norm((e.get(k) or "").split(" ")[0]) for e in entries for k in ("author", "for")}
+    names -= {_norm(receiver.split(" ")[0]), ""}
+    # "@team@example.com Kim, here is ...": that mailbox is Kim's
+    boxes = {m[1].lower() for e in entries for m in re.finditer(r"(?<!\S)@([\w.+-]+@[\w.-]+\w)\s+([^\W\d_]+),", e.get("content") or "")
+             if _norm(m[2]) in names}
+    return names, boxes
+
+
 def feedback_digest(entries: list[dict], receiver: str = "") -> list[dict]:
     """Script comments as the receiver needs them: one per point (the same comment in every script copy counts once),
     without resolved ones and without notes meant for someone else; sorted by kind, then time."""
-    norm = lambda s: re.sub(r"\W+", " ", s or "").strip().lower()
     out: list[dict] = []
+    names, boxes = _addressees(entries, receiver) if receiver else (set(), set())
     for e in entries:
         if e.get("resolved"):
             continue
         content = (e.get("content") or "").strip()
-        m = re.match(r"^([^:\n]{1,40}):\s*(.+)$", content, re.S)
+        called = {c.lower() for c in re.findall(r"(?<!\S)@([\w.+-]+(?:@[\w.-]+\w)?)", content)}
+        if m := re.match(r"([^\W\d_]+),", content):  # "Kim, can you check ..."
+            called.add(_norm(m[1]))
+        if called & (names | boxes) and _norm(receiver.split(" ")[0]) not in called:
+            continue
+        m = re.match(r"^([^:\n]{1,40}):(?!//)\s*(.*)$", content, re.S)
         label, text = (m.group(1).strip(), m.group(2).strip()) if m else ("", content)
         to = re.search(r"\b(?:für|for)\s+(\w+)", label, re.I)
-        if to and (norm(to.group(1)) == norm((e.get("author") or "").split(" ")[0]) or  # a memo to oneself
-                   (receiver and norm(to.group(1)) != norm(receiver.split(" ")[0]))):  # meant for someone else
+        if to and (_norm(to.group(1)) == _norm((e.get("author") or "").split(" ")[0]) or  # a memo to oneself
+                   (receiver and _norm(to.group(1)) != _norm(receiver.split(" ")[0]))):  # meant for someone else
             continue
-        kind = _KINDS.get(norm(label).split(" ")[0] if label else "", "note")
-        q, n = norm(e.get("quote"))[:120], norm(text)
-        same = next((o for o in out if norm(o.get("quote"))[:120] == q and  # one copy may say a bit more than another
-                     (norm(o["text"]).startswith(n) or n.startswith(norm(o["text"])))), None)
-        if same is None:
-            out.append(dict(e, kind=kind, text=text))
+        kind = _KINDS.get(_norm(label).split(" ")[0] if label else "")
+        if not kind and (m := re.match(r"(aussprache|pronunciation)\b[\s:.,-]*", content, re.I)):  # "Aussprache englisch"
+            kind, text = "pronunciation", content[m.end():]
+        kind = kind or ("sound" if _ABOUT_SOUND.search(content) else "note")
+        q, n = _norm(e.get("quote"))[:120], _norm(text)
+        twins = [o for o in out if _norm(o.get("quote"))[:120] == q]
+        same = next((o for o in twins  # one copy may say a bit more than another
+                     if _norm(o["text"]).startswith(n) or n.startswith(_norm(o["text"]))), None)
+        word = next((o for o in twins if q and kind == o["kind"] == "pronunciation"), None)
+        if same is None and word:  # a second hint on the same word: one line for the word
+            word.update(text=f"{word['text']}\n{text}", comments=word["comments"] + 1)
+        elif same is None:
+            out.append(dict(e, kind=kind, text=text, comments=1))
         elif len(text) > len(same["text"]):
             same.update(e, kind=kind, text=text)
-    order = list(FEEDBACK_TEXT["en"]["groups"])
+    order = list(FEEDBACK_TEXT["en"]["headings"])
     return sorted(out, key=lambda e: (order.index(e["kind"]), float(e.get("sort_sec") or 0)))
 
 
@@ -699,54 +756,67 @@ def _short(s: str, n: int = 90) -> str:
     return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + " …"
 
 
-def feedback_mail(episode_folder: str, items: list[dict], lang: str = LANG) -> tuple[str, str, str]:
-    """Subject, plain text and HTML: a short overview, then one clear list per kind (sound, pronunciation, notes)."""
+def _commented(items: list[dict], today: date, lang: str) -> str:
+    """When the comments were written, as said aloud: "yesterday, Sunday, 2027-02-07"."""
+    t = FEEDBACK_TEXT[lang]
+    days = sorted({date.fromisoformat(i["created"][:10]) for i in items if i.get("created")})
+    if not days:
+        return ""
+    name = TEXT[lang]["weekdays"][days[-1].weekday()]
+    day = f"{name}, den {days[-1]:%d.%m.}" if lang == "de" else f"{name}, {days[-1]}"
+    ago = (today - days[-1]).days
+    out = t["days"][min(ago, 2) if ago >= 0 else 2].format(day=day)
+    return t["latest"].format(day=out) if len(days) > 1 else out
+
+
+def feedback_mail(script: str, items: list[dict], lang: str = LANG, link: str = "", today: date | None = None) -> tuple[str, str, str]:
+    """Subject, plain text and HTML: who commented which script when and how much, then one clear list per kind."""
     t, e = FEEDBACK_TEXT[lang], html.escape
-    ep = episode_title(episode_folder)
-    authors = list(dict.fromkeys((i.get("author") or "").split(" ")[0] for i in items if i.get("author")))
-    counts = {k: sum(i["kind"] == k for i in items) for k in t["groups"]}
-    parts = ", ".join(f"{n} × {t['groups'][k]}" for k, n in counts.items() if n)
-    title = t["title"].format(n=len(items), episode=ep)
-    intro = t["intro"].format(who=" & ".join(authors) or "Someone", parts=parts)
-    text, rows = [title, "", intro, ""], ""
-    for k in t["groups"]:
+    parts = parse_name(re.sub(r"\.(?:txt|md|docx?|gdoc|rtf|odt|pdf|pages)$", "", script, flags=re.I))
+    title = re.sub(r"^\([^)]*\)[\s:–-]*", "", parts["title"] or episode_title(script)).strip()
+    episode = t["episode"].format(n=int(parts["code"].split()[2][1:])) if parts["code"] else ""
+    many = lambda n: t["n"][n > 1].format(n=n)  # noqa: E731
+    wrote = Counter()
+    for i in items:
+        wrote[(i.get("author") or "").split(" ")[0] or "?"] += i.get("comments", 1)
+    (first, most), *others = wrote.most_common()
+    total = sum(wrote.values())
+    comments = many(most) if most > 1 else t["one"]
+    who = t["and"].join(filter(None, [", ".join(list(wrote)[:-1]), list(wrote)[-1]]))
+    intro = t["commented"].format(who=who, has="haben" if others else "hat", day=_commented(items, today or date.today(), lang),
+                                  script=t["script_of"].format(episode=episode) if episode else t["script"], title=title)
+    count = ", ".join([t["wrote"].format(who=first, comments=comments)] + [t["wrote_more"].format(who=w, n=n) for w, n in others]) + "."
+    headline_ = many(total)[:1].upper() + many(total)[1:]
+    text = [intro + (f" ({link})." if link else "."), count, t["new"], ""]
+    anchor = f' (<a href="{e(link)}" style="color:{RED}">Link</a>)' if link else ""
+    rows = f'<p style="margin:0 0 6px">{e(intro)}{anchor}.</p><p style="margin:0 0 6px">{e(count)}</p><p style="margin:0">{e(t["new"])}</p>'
+    for k in t["headings"]:
         group = [i for i in items if i["kind"] == k]
         if not group:
             continue
-        text.append(t["headings"][k].upper())
-        rows += (f'<h2 style="font:600 13px/1 -apple-system,Helvetica,Arial,sans-serif;letter-spacing:.06em;'
-                 f'text-transform:uppercase;color:#6b675e;margin:28px 0 8px">{e(t["headings"][k])}</h2>')
+        text.append(t["headings"][k])
+        rows += f'<h2 style="font:bold 20px/1.2 {SANS};letter-spacing:-.4px;margin:32px 0 10px">{e(t["headings"][k])}</h2>'
         for i in group:
             tm, q = _time(i), _short(i.get("quote"), 70).strip("\"“”„ ")
-            word = q if k == "pronunciation" and len(q) <= 30 else ""  # the quoted word itself: lead with it
+            word = q.rstrip(".,;:") if k == "pronunciation" and len(q) <= 30 else ""  # the quoted word itself: lead with it
             q = "" if word else q
-            text.append(f"- {tm + '  ' if tm else ''}{word + ': ' if word else ''}{i['text']}" + (f"\n  „{q}“" if q else ""))
+            said = word + (": " if word and i["text"] else "") + i["text"].replace("\n", " · " if word else "\n")
+            text.append(f"- {tm + '  ' if tm else ''}{said}" + (f"\n  „{q}“" if q else ""))
+            shown = crumbs(e(said[len(word):])).replace(chr(10), "<br>")
             rows += (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-                     f'style="border-top:1px solid #e3dfd4"><tr>'
-                     f'<td width="56" style="padding:10px 0;vertical-align:top;font:13px Menlo,monospace;color:#6b675e">{e(tm)}</td>'
-                     f'<td style="padding:10px 0">{f"<b>{e(word)}</b>: " if word else ""}{e(i["text"])}'
-                     + (f'<div style="font-size:13px;color:#6b675e;margin-top:3px">„{e(q)}“</div>' if q else "")
+                     f'style="border-top:1px solid {LINE};font:16px/1.5 {SANS};color:{INK}"><tr>'
+                     f'<td width="60" style="padding:10px 0;vertical-align:top;color:{SOFT}">{e(tm)}</td>'
+                     f'<td style="padding:10px 0">{f"<b>{e(word)}</b>" if word else ""}{shown}'
+                     + (f'<div style="font-size:14px;color:{SOFT};margin-top:3px">„{e(q)}“</div>' if q else "")
                      + "</td></tr></table>")
         text.append("")
     text.append(t["more"])
-    body = f"""<!DOCTYPE html><html><body style="margin:0;background:#faf9f5">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf9f5"><tr><td align="center">
-<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%"><tr><td style="padding:40px 20px 48px;
-font:15px/1.5 -apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif;color:#141413">
-<div style="font:13px Menlo,'SF Mono',monospace;color:#6b675e;margin-bottom:14px">{e(t["kicker"].format(when=datetime.now().strftime("%d.%m.%Y, %H:%M")))}</div>
-<h1 style="font:400 28px/1.2 Georgia,'Times New Roman',serif;margin:0 0 16px">{e(title)}</h1>
-<p style="margin:0 0 8px">{e(intro)}</p>{rows}
-<p style="margin:28px 0 0;font-size:13px;color:#6b675e">{e(t["more"])}</p>
-</td></tr></table></td></tr></table></body></html>"""
-    return t["subject"].format(n=len(items), episode=ep), "\n".join(text) + "\n", body
+    rows += f'<p style="margin:30px 0 0;font-size:14px;color:{SOFT}">{e(t["more"])}</p>'
+    about = ": ".join(filter(None, [episode, title]))
+    return (t["subject"].format(comments=many(total), script=about), "\n".join(text) + "\n",
+            shell(heading(headline_) + rows, f"{datetime.now():%d.%m.%Y, %H:%M}", lang))
 
 
 def plain_html(body: str) -> str:
     """Any text-only mail (Recall answers, missed recordings, drives) in the calm look, paths as folder trails."""
-    paras = "".join(f'<p style="margin:0 0 14px">{crumbs(html.escape(p)).replace(chr(10), "<br>")}</p>'
-                    for p in body.strip().split("\n\n") if p.strip())
-    return ('<!DOCTYPE html><html><body style="margin:0;background:#faf9f5"><table role="presentation" width="100%" '
-            'cellpadding="0" cellspacing="0" style="background:#faf9f5"><tr><td align="center"><table role="presentation" '
-            'width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%"><tr><td style="padding:32px 20px 40px;'
-            "font:15px/1.5 -apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif;color:#141413\">"
-            f"{paras}</td></tr></table></td></tr></table></body></html>")
+    return shell(paragraphs(body))

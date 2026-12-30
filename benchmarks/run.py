@@ -181,6 +181,11 @@ def main() -> None:
     rows.append(("Plan check", "recording on an unplanned day → no plan match",
                  pd.match_plan([dict(one, recorded_at="2026-12-01")], idx["plan"]) is None))
 
+    part = {"file": "XYZ S2E11_Teil2_Noa.wav", "content": "speech", "script": "XYZ S02 E11.txt", "name_parts": e.parse_name("XYZ S2E11_Teil2_Noa.wav")}
+    known = [{"date": None, "kind": "interview", "people": [{"name": "Noa", "role": "host"}, {"name": "Kim", "role": "guest"}]}]
+    rows.append(("File name", "part number and host's name next to the script → read by the host, no interview",
+                 [(m["kind"], [p["name"] for p in m["people"]]) for m in [pd.match_plan([part], known)]] == [("host", ["Noa"])]))
+
     # Two versions of one script, both marked as recording ready
     said = [" ".join(f"{topic}{n}" for n in range(20)) for topic in ("harbour", "ferry", "storm", "island")]
     ready = [("Recording ready A/S1E6.txt", "\n".join(said[:3])), ("Recording ready B/S1E6.txt", "\n".join([*said[:2], said[3]]))]
