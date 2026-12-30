@@ -904,7 +904,7 @@ function drawTracks(){
   }
   for(let i=0;i<5;i++)scale.append(element('span',exact(from+(to-from)*i/4)));
   area.append(scale);
-  function lane(name,fill,cls='',other,sound,together){
+  function lane(name,fill,cls='',other,sound,together,begin){
     const line=element('div',undefined,'track '+cls),body=element('div',undefined,'track-body');
     line.setAttribute('role','group');
     line.setAttribute('aria-label',name);
@@ -939,6 +939,11 @@ function drawTracks(){
       };
       body.append(mute);
     }
+    if(begin!==undefined){
+      const lead=element('div',undefined,'lead');
+      lead.style.setProperty('--from',(begin-from)/(to-from));
+      line.append(lead);
+    }
     line.append(element('div',name,'track-head'),body);
     area.append(line);
   }
@@ -966,7 +971,7 @@ function drawTracks(){
       if(other||tracks.filter(t=>!t.other).length<2||!info.session)return;
       // A gated microphone is silent in every pause, so only stretches of 3 s without any signal count.
       for(const [a,b] of d.silent||[])missing(start+a,start+b,'No signal '+clock(start-base+a)+' to '+clock(start-base+b));
-    },(t===track?'active':'')+(several&&isTogether(x)?' partner':'')+(audio&&t.video?' group':''),other&&x,several&&isTogether(x)&&detailOf(t).playable&&t.id,several&&info.playable&&isTogether(x));
+    },(t===track?'active':'')+(several&&isTogether(x)?' partner':'')+(audio&&t.video?' group':''),other&&x,several&&isTogether(x)&&detailOf(t).playable&&t.id,several&&info.playable&&isTogether(x),start);
     audio=!t.video;
   }
   if(row.script){

@@ -73,6 +73,8 @@ def test_script_line_names_what_is_missing():
     assert line(body[0], body[2]) == "67% of script: S02E05 Ferry\nMissing: “middle0 middle1 middle2 middle3 middle4 …”"
     assert line(*body[:2]) == "67% of script: S02E05 Ferry\nEnded after “… middle15 middle16 middle17 middle18 middle19”"
     assert line("something else") == ""
+    body[1] = "„" + body[1] + "“"  # a passage that is a quotation itself
+    assert line(body[0], body[2]).endswith("Missing: “middle0 middle1 middle2 middle3 middle4 …”")
 
 
 def test_red_passages_are_deviations_not_misheard_words():
