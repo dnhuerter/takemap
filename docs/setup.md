@@ -1,7 +1,7 @@
 # Setup (macOS)
 
 
-1. Python 3.11 with `pip install -r requirements.txt` (Google Drive client and `pyaaf2` for the AAF to share), optionally `py-ptsl` for Pro Tools sessions. For transcription, a venv `.venv-whisper` with `mlx-whisper`.
+1. Python 3.11 with `pip install -r requirements.txt` (Google Drive client and `pyaaf2` for the AAF to share), optionally `py-ptsl` for Pro Tools sessions. For transcription, a venv `.venv-whisper` with `pip install mlx-whisper av onnxruntime`. The first run downloads the Whisper model (large-v3-turbo, 1.6 GB, on Macs with 16 GB of memory or more, otherwise small, 0.5 GB) and the voice detector that finds long pauses (Silero, 2 MB). Without `onnxruntime` the pauses stay in and every recording gets a warning. `AVMAPPER_WHISPER_MODEL` sets another model.
 2. ffmpeg for metadata, levels and quality: `brew install ffmpeg`. Without it everything still runs, just without those fields.
 3. Analysis models (optional, each one works on its own): create `.venv-analysis` with Python 3.11 and install
    `pip install "torch<2.6" "torchaudio<2.6" "numpy<2" panns_inference onnxruntime soundfile librosa matplotlib git+https://github.com/marianne-m/brouhaha-vad.git`.

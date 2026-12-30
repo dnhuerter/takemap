@@ -45,7 +45,8 @@ def run(cache):
 
 
 def whisper(*segments):
-    return patch.object(c.workers, "ask", side_effect=lambda *args, **options: copy.deepcopy(list(segments)))
+    return patch.object(c.workers, "ask", side_effect=lambda *args, **options: {"segments": copy.deepcopy(list(segments)),
+                                                                                         "pauses_kept": None})
 
 
 SAID = {"start": 0.5, "end": 2.0, "text": "New text.", "words": [[0.5, " New"], [1.25, " text."]]}

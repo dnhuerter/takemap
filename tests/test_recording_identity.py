@@ -30,7 +30,7 @@ class RecordingIdentityTest(unittest.TestCase):
         legacy.parent.mkdir(parents=True)
         legacy.write_text('[{"text":"unattributed"}]')
         paths = [self.root / item["folder"] / item["name"] for item in self.items]
-        with patch.object(c.workers, "ask", side_effect=[[{"text": p.parent.name}] for p in paths]) as ask:
+        with patch.object(c.workers, "ask", side_effect=[{"segments": [{"text": p.parent.name}], "pauses_kept": None} for p in paths]) as ask:
             texts = [c.transcribe_with_segments(p)[0]["text"] for p in paths + paths[::-1]]
         self.assertEqual(texts, ["Monday", "Tuesday", "Tuesday", "Monday"])
         self.assertEqual(ask.call_count, 2)
@@ -120,7 +120,7 @@ class RecordingIdentityTest(unittest.TestCase):
             path = self.root / item["folder"] / item["name"]
             self.download(None, item["id"], path)
             item.update(path=path, id=f"file:{path}", createdTime=f"2026-11-0{i+1}T12:00:00Z")
-        texts = [[{"text": item["path"].read_text(), "start": 0, "end": 1}] for item in self.items]
+        texts = [{"segments": [{"text": item["path"].read_text(), "start": 0, "end": 1}], "pauses_kept": None} for item in self.items]
         with patch.object(c.workers, "ask", side_effect=texts), \
              patch.object(detection, "analyse", return_value={}), patch.object(detection, "probe", return_value={}), \
              patch.object(detection, "levels", return_value=[]):

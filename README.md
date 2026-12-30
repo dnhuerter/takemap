@@ -47,7 +47,7 @@ Every capability in detail: [docs/features.md](docs/features.md). The app: [maco
 2. **Carry on.** From the first minute the project shows its recordings, sorted by file name for now, and says in one sentence where it stands. The project list shows how far each one is and roughly how long it still takes. A folder on the Mac or an external drive is read in place, without copying audio. Recordings from Drive are fetched in batches and deleted from the Mac once they are indexed, so it does not fill up. You can close the app and keep using the Mac. The work picks up again after sleep, a restart or an unplugged drive. Folders shared by other teams, Dropbox, OneDrive and connected drives are checked once a day.
 3. **Hear back.** A notification tells you when a folder is transcribed. Recordings that arrive later are picked up by themselves. The daily check sends one short mail, only when there is something to say. A recording that could not be read stays open and is tried again, never dropped in silence.
 
-Transcription, voice recognition and sound analysis run on the Mac with local models. Originals are only ever read.
+Transcription, voice recognition and sound analysis run on the Mac with local models. Transcription picks the model that suits the Mac and the language by itself. Originals are only ever read.
 
 When takemap is unsure, it asks what settles the most recordings, and one word is enough:
 
