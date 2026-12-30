@@ -17,12 +17,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 import detection
 import editorial
+import project_docs
 import timeline
 import project_groups
 from drive_preview import DriveError, SignedOut, read_folder
 
 VIDEO = {'.mp4','.mov','.m4v'}  # read for their sound only
-AUDIO = VIDEO | {'.mp3','.m4a','.opus','.ogg','.flac','.wav','.aiff','.aif','.aac','.caf','.bwf','.wma'}
+AUDIO = VIDEO | detection.AUDIO_EXTENSIONS
 DOC = {'.docx','.txt','.doc','.pages','.gdoc','.md','.rtf','.pdf','.odt'}
 
 def progress(phase, **values):
@@ -111,6 +112,22 @@ def document_links(links):
                 found[unicodedata.normalize('NFC',key)].add(link)
     return {name:ids.pop() for name,ids in found.items() if len(ids)==1}
 
+def without_ending(name):
+    """The recordings know a script by its name, the index adds .txt to a Google document."""
+    name=unicodedata.normalize('NFC',Path(name).name)
+    return Path(name).stem if Path(name).suffix.lower() in DOC else name
+
+def script_titles(cache, documents):
+    """Episode title each script gives itself, by file name. An index from before it stored them has the text at hand."""
+    found=defaultdict(set)
+    for d in documents:
+        if d.get('kind')=='script':
+            text=cache/'document_texts'/(hashlib.sha256((d.get('id') or '').encode('utf-8')).hexdigest()+'.json')
+            title=d['title'] if 'title' in d else project_docs.script_title(load(text,{}).get('text') or '')
+            if title:
+                found[without_ending(d['name'])].add(title)
+    return {name:titles.pop() for name,titles in found.items() if len(titles)==1}
+
 def plan_days(project):
     """Days each production plan names. Older indexes do not say which plan an entry is from, a single one is clear."""
     plans=[d['name'] for d in project.get('documents',[]) if d.get('kind')=='plan']
@@ -121,7 +138,7 @@ def plan_days(project):
             days[name].add(entry['date'])
     return days
 
-def summary(title, tracks, names, states, reviews, when, indexed, links=(), plans=None, papers=()):
+def summary(title, tracks, names, states, reviews, when, indexed, links=(), plans=None, papers=(), titles={}):
     links=document_links(links)
     groups=defaultdict(list)
     scripts=defaultdict(list)
@@ -199,7 +216,10 @@ def summary(title, tracks, names, states, reviews, when, indexed, links=(), plan
                 ids[name]=link
         if doc and entry['kind'] in ('episode','session'):  # one recording can hold two scripts, so both name it
             label=' + '.join(dict.fromkeys([label,*map(pretty,also)]))
-        result.append(dict(links=ids,plans=planned,papers=others,code=k,name=label,kind=entry['kind'],number=entry.get('number'),
+            heading=' + '.join(dict.fromkeys(titles.get(without_ending(n)) or pretty(n) for n in [best or doc,*also]))
+        else:
+            heading=label
+        result.append(dict(links=ids,plans=planned,papers=others,code=k,name=heading,file=label if heading!=label else '',kind=entry['kind'],number=entry.get('number'),
             date=dates[-1] if dates else '',status=label_status,
             seconds=round(sum(t.get('duration_s') or 0 for t in tg)),count=len(tg),
             note=note,script=Path(doc).name if doc else '',documents=shown,
@@ -253,9 +273,10 @@ def saved(cache):
     docs=[d['name'] for d in documents if d.get('kind')=='script']
     stamp=max(p.stat().st_mtime for p in (cache/'archive_index.json',cache/'script_review.json') if p.is_file())
     detection.add_second_scripts(archive)  # an index from before it stored them, nothing is saved here
+    detection.add_shows(archive)
     return summary(title,archive,docs,project.get('workspace',{}).get('episodes',{}),reviews,stamp,True,
                    [(d['name'],d.get('id') or local_link(cache,d['name'])) for d in documents],plan_days(project),
-                   [d['name'] for d in documents if d.get('kind') not in ('script','plan')])
+                   [d['name'] for d in documents if d.get('kind') not in ('script','plan')],script_titles(cache,documents))
 
 def files(base,suffixes):
     if not base.is_dir():

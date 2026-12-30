@@ -19,6 +19,7 @@ import detection as e  # noqa: E402
 import editorial  # noqa: E402
 import project_docs as pd  # noqa: E402
 import project_groups  # noqa: E402
+import sources  # noqa: E402
 
 TEXTS = [
     "Hallo und herzlich willkommen zu einer neuen Folge. Heute geht es um Aufnahmen im Studio und unterwegs.",
@@ -207,6 +208,17 @@ def main() -> None:
     named = pd.parse_plan("Datum;Moderation;Gäste\n02.02.2026;Noa;Kim\n09.02.2026;Noa;Lio\n")
     rows.append(("Plan from file name", "Interview 2.2.26.wav → planned interview Noa & Kim",
                  [x["name"] for x in (pd.match_plan([{"file": "Interview 2.2.26.wav"}], named) or {}).get("people", [])] == ["Noa", "Kim"]))
+    mic = lambda n, **more: dict(file=f"Take 5.3. Mic_{n}.wav", device="Logic Pro X", source_type="studio", content="speech",  # noqa: E731
+                                 recorded_at="2026-03-05T10:00:00", duration_s=9000.0, **more)
+    read = dict(script="Harbour Pt 2", reason={"code": "spoken", "sequences": 900})
+    for case, mics, kind, n in (
+            ("Two hosts read a script, a third mic listens → podcast, no interview", [mic(1, **read), mic(2, **read), mic(3)], "multitrack_podcast", 2),
+            ("Two voices, script only by file name → still an interview", [mic(1, script="Harbour"), mic(2, script="Harbour")], "multitrack_interview", 0),
+            ("Two voices in a studio, no script, plan or name → left open", [mic(1), mic(2)], "multitrack", 0),
+            ("The same in a folder named Interviews → interview", [mic(1, _source_folder="Interviews"), mic(2, _source_folder="Interviews")],
+             "multitrack_interview", 0)):
+        g = e.group_sessions(mics)[0]
+        rows.append(("Podcast or interview", case, (g["kind"], g["hosts"]) == (kind, n)))
     rows.append(("Plan from file name", "Interview Lio.wav → interview on 2026-02-09",
                  (pd.match_plan([{"file": "Interview Lio.wav"}], named) or {}).get("date") == "2026-02-09"))
     docs = [{"setup": pd.script_setup("s.txt", "Noa: Hello and welcome.\nKim: Thanks, glad to be here.\n")}]
@@ -227,6 +239,14 @@ def main() -> None:
     for kind, where in (("field_recorder", "Garten"), ("studio", "Studio A"), ("voice_memo", "Handy")):
         rows.append(("Device type and plan", f"Interview 2.2.26.wav from a {kind} → {where}",
                      (pd.match_plan([{"file": "Interview 2.2.26.wav", "source_type": kind}], three) or {}).get("location") == where))
+
+    for head, want in (("Titel: The Last Ferry[a]", "The Last Ferry"), ("Titel:\nEbb, Flood – Which Is It?\nIntro", "Ebb, Flood – Which Is It?"),
+                       ("Vorschläge Titel: The Last Ferry", ""), ("Titel: The Ferry / The Harbour", ""),
+                       ("Titel: The Ferry, The Harbour, The Pier", ""), ("Titel: XXXX", ""), ("Titel: tbc", "")):
+        rows.append(("Episode title", f"{head!r} → {want or 'not decided, file name stays'}",
+                     pd.script_title(f"\ufeffShow\r\nOT: Ferry\r\n{head}\r\nIntro\r\n") == want))
+    rows.append(("File types", "Host.aifc is a recording, like Host.aiff",
+                 all(sources.is_recording({"name": n}, e.AUDIO_EXTENSIONS) for n in ("Host.aifc", "Host.aiff"))))
 
     can_audio = shutil.which("ffmpeg") and (shutil.which("say") or shutil.which("espeak-ng")) and e.ANALYSIS_PYTHON.exists()
     if can_audio:

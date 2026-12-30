@@ -12,9 +12,8 @@ import re
 from pathlib import Path
 
 from daw import PROJECT_FILES
-from detection import code
+from detection import AUDIO_EXTENSIONS, code
 
-AUDIO = {".wav", ".aif", ".aiff", ".mp3", ".m4a", ".flac", ".aac", ".ogg"}
 # folder name -> role; the first folder on a file's path that matches decides
 ROLES = [("master", re.compile(r"master", re.I)), ("music", re.compile(r"musi[ck]|sfx|sound ?design|score", re.I)),
          ("ads", re.compile(r"(^|[^a-z])ads?([^a-z]|$)|werbung|sponsor", re.I)), ("archive", re.compile(r"archiv", re.I))]
@@ -57,7 +56,7 @@ def scan(root: Path, skip: set[str] = frozenset(), scripts: list[str] = ()) -> d
         rel = Path(dirpath).relative_to(root)
         sessions = [d for d in dirs if Path(d).suffix.lower() in PROJECT_FILES]  # .logicx is a folder
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in skip and d not in sessions]
-        for name in sessions + [f for f in files if Path(f).suffix.lower() in AUDIO | set(PROJECT_FILES) | {".pdf"}]:
+        for name in sessions + [f for f in files if Path(f).suffix.lower() in AUDIO_EXTENSIONS | set(PROJECT_FILES) | {".pdf"}]:
             path = str(rel / name)
             daw = Path(name).suffix.lower() in PROJECT_FILES
             role = next((r for part in rel.parts for r, rx in ROLES if rx.search(part)), None)

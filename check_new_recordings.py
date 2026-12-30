@@ -33,8 +33,9 @@ import transcription
 import word_times
 import workers
 import workspace as workspace_scan
-from detection import (ANALYSIS_PYTHON, FFMPEG, add_second_scripts, chain_takes, confidence, describe, follow_script, group_sessions,
-                       guess_person, learn, link_double_enders, multitrack_check, parse_name, remember, second_script, speakers, tokenize_name, track_key)
+from detection import (ANALYSIS_PYTHON, AUDIO_EXTENSIONS, FFMPEG, add_second_scripts, add_shows, chain_takes, confidence, describe, follow_script, group_sessions,
+                       guess_person, learn, link_double_enders, multitrack_check, parse_name, remember, second_script, speakers, timeline_kind, tokenize_name,
+                       track_key)
 from problems import announce_stop, notify_macos, warn
 from project_docs import (build_index, match_by_name, match_plan, missed_recordings, open_points, plan_check, plan_question,
                           production_memory, read_text, setup_check)
@@ -112,7 +113,6 @@ if LOCAL_ONLY:
     RECORDINGS_FOLDER_ID = SCRIPTS_FOLDER_ID = RECORDINGS_DIR = PROJECT_FOLDER_ID = ALLOWED_UPLOADER_EMAIL = ""
     PROJECT_FOLDER_ID = os.environ.get("AVMAPPER_DRIVE_DOCUMENTS", "")  # documents on Drive, recordings on the Mac
 
-AUDIO_EXTENSIONS = {".aac", ".m4a", ".mp3", ".ogg", ".opus", ".oga", ".wav", ".aiff", ".flac"}
 # Video: only the sound is analysed (ffmpeg reads the audio stream), the original stays where it is
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".mts", ".avi", ".mkv"}
 SCRIPT_EXTENSIONS = {".txt", ".md", ".rtf", ".docx", ".pdf", ".gdoc"}
@@ -519,17 +519,6 @@ def load_project_index(service, script_texts: list | None = None, scripts: list 
     return index
 
 
-def timeline_kind(rep: dict) -> str:
-    """Colour family on the timeline."""
-    if rep.get("content") == "ambience":
-        return "ambience"
-    if rep.get("source_type") in ("voice_memo", "messenger"):
-        return "memo"
-    if rep.get("source_type") == "remote" or (rep.get("session") or {}).get("kind") == "multitrack_interview":
-        return "interview"
-    return {"studio": "studio", "field_recorder": "field"}.get(rep.get("source_type"), "other")
-
-
 def local_time(created: str) -> str:
     """Drive's createdTime (UTC, "…Z") as local time in the archive's format."""
     return datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%dT%H:%M:%S")
@@ -779,7 +768,7 @@ def load_context(service, scripts: list[dict], audio_items: list[dict],
     # release rhythm from the show's public feed: planned recordings and deadlines on the timeline page
     planned = [] if SHARED_FOLDER_ID or LOCAL_ONLY else releases.events(releases.plan(CACHE_DIR))
     archive = read_json(ARCHIVE_INDEX, {})
-    if upload_dates(archive, audio_items) | add_second_scripts(archive):  # older entries: complete them once
+    if upload_dates(archive, audio_items) | add_second_scripts(archive) | add_shows(archive):  # older entries: complete them once
         atomic_text(ARCHIVE_INDEX, json.dumps(archive, ensure_ascii=False, indent=2))
         atomic_text(TIMELINE, timeline.html(archive, planned))
     return project, plan, planned, archive
@@ -1070,7 +1059,7 @@ def write_index(processed: list[dict], sessions: list[dict], archive: dict, plan
                                   "display_name": rep["display_name"], "drive_link": rep["drive_link"],
                                   "recorded_at": rep.get("recorded_at"), "session": (rep.get("session") or {}).get("id"),
                                   "episode_dir": str(p["episode_dir"]), "duration_s": rep.get("duration_s"),
-                                  "kind": timeline_kind(rep), "outdoors": ((rep.get("room") or {}).get("place") or "").startswith("outdoors"),
+                                  "kind": timeline_kind(rep), "hosts": (rep.get("session") or {}).get("hosts"), "outdoors": ((rep.get("room") or {}).get("place") or "").startswith("outdoors"),
                                   "score": (rep.get("quality") or {}).get("score"), "script": rep.get("script"), "also": second_script(rep),
                                   "transcript": p["transcript"],
                                   # external drive: the index still knows it while the drive is unplugged
