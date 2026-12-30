@@ -909,9 +909,26 @@ def _same_device_take(r: dict, o: dict) -> bool:
     return same_start or _track_base(r["file"]) == _track_base(o["file"])
 
 
+def _without_copy(stem: str) -> str:
+    return re.sub(r"[ _-]+(kopie|copy)( \d+)?$", "", stem, flags=re.I)
+
+
+def exact_copies(archive: dict) -> set[str]:
+    """Paths of "Name copy.wav" next to a "Name.wav" where the length, every word and all sound values are the same.
+    An edited copy differs in one of them and stays. Works without the files, their drive may be unplugged."""
+    same = ("duration_s", "transcript", "score", "sounds", "places")
+    found = set()
+    for path, track in archive.items():
+        p = Path(path)
+        original = archive.get(str(p.with_name(_without_copy(p.stem) + p.suffix)))
+        if original and original is not track and track.get("transcript") and all(track.get(k) == original.get(k) for k in same):
+            found.add(path)
+    return found
+
+
 def _is_copy(r: dict, reports: list[dict]) -> bool:
     """"Name copy.wav" next to a "Name.wav" of the same length: no further microphone."""
-    stem = re.sub(r"[ _-]+(kopie|copy)( \d+)?$", "", Path(r["file"]).stem, flags=re.I)
+    stem = _without_copy(Path(r["file"]).stem)
     return stem != Path(r["file"]).stem and any(
         Path(o["file"]).stem == stem and o.get("_source_folder") == r.get("_source_folder")
         and o.get("duration_s") == r.get("duration_s") for o in reports)
