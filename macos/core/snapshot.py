@@ -19,6 +19,7 @@ import detection
 import editorial
 import timeline
 import project_groups
+from problems import warn
 from drive_preview import DriveError, SignedOut, read_folder
 
 VIDEO = {'.mp4','.mov','.m4v'}  # read for their sound only
@@ -58,6 +59,29 @@ def load(path, fallback=None):
         return fallback
     return json.loads(path.read_text(encoding="utf-8"))
 
+def report_for(path, track):
+    folder = Path(track.get('episode_dir') or '/nonexistent')
+    for file in sorted(folder.glob('avmapper_report*.json')):
+        report = load(file)
+        if report.get('original')==str(path):
+            return report
+        if not report.get('original') and report.get('file')==Path(path).name:
+            return report
+    return {}
+
+def second_script(report):
+    """A second script read in the same recording. The nightly run only notes it in the report."""
+    return next((t['script'] for t in report.get('tips') or [] if t.get('code')=='second_script'),None)
+
+def with_second_script(path, track):
+    if not track.get('script'):
+        return track  # without a first script there is no second one
+    try:
+        return dict(track,also=second_script(report_for(path,track)))
+    except (OSError,ValueError) as exc:
+        warn(f'No second script for {Path(path).name}, its report could not be read',exc)
+        return track
+
 def ident(value):
     """Opaque reference, so the view can ask for a recording without knowing its path."""
     return hashlib.sha256(str(value).encode('utf-8')).hexdigest()[:16]
@@ -66,7 +90,7 @@ def pretty(name):
     name = unicodedata.normalize("NFC", Path(name).name)
     title = detection.parse_name(name).get('title') or Path(name).stem
     title = re.sub(r'^\([^)]*\)\s*[:–-]?\s*', '', title)
-    return title.strip(' ._:-') or 'Untitled'
+    return title.strip(' ._:–-') or 'Untitled'
 
 def status(review, state, entries, files):
     if not entries and state not in ('mastered','in edit'):
@@ -158,6 +182,8 @@ def summary(title, tracks, names, states, reviews, when, indexed, links=(), plan
         tg=[t for _,t in pairs]
         docs=list(dict.fromkeys(Path(t['script']).name for t in tg if t.get('script')))
         doc=docs[0] if docs else None
+        also=list(dict.fromkeys(Path(t['also']).name for t in tg if t.get('also')))
+        docs=list(dict.fromkeys(docs+also))
         best=max(scripts.get(k,()),key=detection.script_rank,default=None)
         doc=doc or best
         label=pretty(best or doc or pairs[0][0]) if doc or pairs else k
@@ -195,6 +221,8 @@ def summary(title, tracks, names, states, reviews, when, indexed, links=(), plan
             link=links.get(unicodedata.normalize('NFC',full)) or links.get(unicodedata.normalize('NFC',name))
             if link:
                 ids[name]=link
+        if doc and entry['kind'] in ('episode','session'):  # one recording can hold two scripts, so both name it
+            label=' + '.join(dict.fromkeys([label,*map(pretty,also)]))
         result.append(dict(links=ids,plans=planned,papers=others,code=k,name=label,kind=entry['kind'],number=entry.get('number'),
             date=dates[-1] if dates else '',status=label_status,
             seconds=round(sum(t.get('duration_s') or 0 for t in tg)),count=len(tg),
@@ -237,6 +265,7 @@ def saved(cache):
     documents=project.get('documents',[])
     docs=[d['name'] for d in documents if d.get('kind')=='script']
     stamp=max(p.stat().st_mtime for p in (cache/'archive_index.json',cache/'script_review.json') if p.is_file())
+    archive={path:with_second_script(path,t) for path,t in archive.items()}
     return summary(title,archive,docs,project.get('workspace',{}).get('episodes',{}),reviews,stamp,True,
                    [(d['name'],d.get('id') or local_link(cache,d['name'])) for d in documents],plan_days(project),
                    [d['name'] for d in documents if d.get('kind') not in ('script','plan')])

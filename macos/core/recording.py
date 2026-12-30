@@ -24,7 +24,7 @@ import detection
 import editorial
 import releases
 import timeline
-from snapshot import AUDIO, VIDEO, embedded, files, ident, load, pretty
+from snapshot import AUDIO, VIDEO, embedded, files, ident, load, pretty, report_for, second_script
 
 RATE = 8000
 PLACES = {'small_room':'Small room', 'hall':'Hall', 'public_space':'Public indoor space'}
@@ -94,17 +94,6 @@ def waveform(path):
     top = max(sorted(loud)[int(len(loud)*.999)],1) if loud else 1  # a single knock must not flatten the speech
     peaks = base64.b64encode(bytes(min(255,p*255//top) for p in loud)).decode()
     return peaks, quiet, muted([max(loud[i:i+5]) for i in range(0,len(loud),5)],quiet)
-
-
-def report_for(path, track):
-    folder = Path(track.get('episode_dir') or '/nonexistent')
-    for file in sorted(folder.glob('avmapper_report*.json')):
-        report = load(file)
-        if report.get('original')==str(path):
-            return report
-        if not report.get('original') and report.get('file')==Path(path).name:
-            return report
-    return {}
 
 
 def session_tracks(archive, path):
@@ -469,7 +458,11 @@ def detail(key, folders):
     code = editorial.episode(path,track.get('script'))
     title = episode_script(cache,archive,path,track) if cache else None
     text, title = script_text(cache,title,code) if segments and not interview else ('',title)
-    marks = on_script(segments,text) if text else [None]*len(segments)
+    also = second_script(report)
+    second = script_text(cache,also)[0] if text and also else ''
+    marks = on_script(segments,text+'\n'+second) if text else [None]*len(segments)
+    if also and not second:  # what is not in the first script may be the second, whose text is not on this Mac
+        marks = [m or None for m in marks]
     match = report.get('script_fidelity')
     if match is None and text:
         match = detection.script_fidelity(segments,text)
