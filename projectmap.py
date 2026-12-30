@@ -65,8 +65,8 @@ def graph(archive: dict, project: dict | None = None, today: date | None = None)
         for t in s["tracks"]:
             if t["episode"]:
                 link(node("episode", t["episode"], "episode"), sid)
-            if t["script"]:
-                link(sid, head.get(Path(t["script"]).stem.lower()) or node("script", Path(t["script"]).stem))
+            for script in filter(None, (t["script"], t["also"])):
+                link(sid, head.get(Path(script).stem.lower()) or node("script", Path(script).stem))
             for p in t["people"]:
                 link(sid, node("person", p))
             for pl in t["places"]:

@@ -39,8 +39,8 @@ import timeline
 import word_times
 import workers
 import workspace as workspace_scan
-from detection import (ANALYSIS_PYTHON, FFMPEG, chain_takes, confidence, describe, follow_script, group_sessions, guess_person, learn, link_double_enders,
-                       multitrack_check, parse_name, remember, speakers, tokenize_name, track_key)
+from detection import (ANALYSIS_PYTHON, FFMPEG, add_second_scripts, chain_takes, confidence, describe, follow_script, group_sessions,
+                       guess_person, learn, link_double_enders, multitrack_check, parse_name, remember, second_script, speakers, tokenize_name, track_key)
 from problems import announce_stop, notify_macos, warn
 from project_docs import (build_index, match_by_name, match_plan, missed_recordings, open_points, plan_check, plan_question,
                           production_memory, read_text, setup_check)
@@ -958,7 +958,7 @@ def load_context(service, scripts: list[dict], audio_items: list[dict],
     # release rhythm from the show's public feed: planned recordings and deadlines on the timeline page
     planned = [] if SHARED_FOLDER_ID or LOCAL_ONLY else releases.events(releases.plan(CACHE_DIR))
     archive = read_json(ARCHIVE_INDEX, {})
-    if upload_dates(archive, audio_items):  # older undated entries: place them on their upload day once
+    if upload_dates(archive, audio_items) | add_second_scripts(archive):  # older entries: complete them once
         atomic_text(ARCHIVE_INDEX, json.dumps(archive, ensure_ascii=False, indent=2))
         atomic_text(TIMELINE, timeline.html(archive, planned))
     return project, plan, planned, archive
@@ -1250,7 +1250,7 @@ def write_index(processed: list[dict], sessions: list[dict], archive: dict, plan
                                   "recorded_at": rep.get("recorded_at"), "session": (rep.get("session") or {}).get("id"),
                                   "episode_dir": str(p["episode_dir"]), "duration_s": rep.get("duration_s"),
                                   "kind": timeline_kind(rep), "outdoors": ((rep.get("room") or {}).get("place") or "").startswith("outdoors"),
-                                  "score": (rep.get("quality") or {}).get("score"), "script": rep.get("script"),
+                                  "score": (rep.get("quality") or {}).get("score"), "script": rep.get("script"), "also": second_script(rep),
                                   "transcript": p["transcript"],
                                   # external drive: the index still knows it while the drive is unplugged
                                   "drive": (p["file"].get("drive") or {}).get("name"),

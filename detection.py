@@ -379,6 +379,36 @@ def match_spoken(audio_name: str, segments: list[dict] | None, scripts: list[dic
             "also": most_read(rest)[1]["name"] if rest else None}
 
 
+def second_script(rep: dict) -> str | None:
+    """Name of a second script read in the same recording."""
+    return next((t["script"] for t in rep.get("tips") or [] if t.get("code") == "second_script"), None)
+
+
+def report_for(path: str | Path, track: dict) -> dict:
+    """The saved report of an indexed recording, empty if there is none."""
+    for file in sorted(Path(track.get("episode_dir") or "/nonexistent").glob("avmapper_report*.json")):
+        report = json.loads(file.read_text(encoding="utf-8"))
+        if report.get("original") == str(path) or not report.get("original") and report.get("file") == Path(path).name:
+            return report
+    return {}
+
+
+def add_second_scripts(archive: dict) -> bool:
+    """Fill "also" from the reports for recordings indexed before it was stored. True if anything changed."""
+    changed = False
+    for path, track in archive.items():
+        if not track.get("script") or "also" in track:
+            continue
+        try:
+            report = report_for(path, track)
+        except (OSError, ValueError) as exc:
+            warn(f"no second script for {Path(path).name}, its report could not be read", exc)
+            continue
+        if report:  # without one the folder may only be unplugged, so the next run looks again
+            track["also"], changed = second_script(report), True
+    return changed
+
+
 FIDELITY_MIN = 0.5  # transcript follows the script at least this much: content confirms the match
 
 

@@ -46,6 +46,12 @@ class ProjectMapTest(unittest.TestCase):
                                  ("plan", "2026-11-01 Person C"), ("person", "Person C"), ("place", "Lighthouse"),
                                  ("place", "Town")})  # Person B owns a recorded copy; Person D is still ahead
 
+    def test_second_script_of_a_recording_is_no_gap(self):
+        archive = {k: dict(a, also="Folge 2.txt") if a.get("script") else a for k, a in ARCHIVE.items()}
+        g = projectmap.graph(archive, PROJECT, date(2026, 12, 17))
+        self.assertIn(("session:s1", "script:Folge 2"), g["edges"])
+        self.assertNotIn("Folge 2", [x["label"] for x in g["gaps"]])
+
     def test_page_is_safe(self):
         page = projectmap.html({"/x": dict(ARCHIVE["/rec/memo.m4a"], display_name="memo </script>")}, {})
         self.assertNotIn("memo </script>", page)

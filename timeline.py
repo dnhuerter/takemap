@@ -31,7 +31,7 @@ def sessions(archive: dict, new=()) -> list[dict]:
         s["new"] |= original in new
         s["unassigned"] &= bool(a.get("unassigned"))  # one assigned track places the whole session
         s["tracks"].append({"name": a.get("display_name") or original, "kind": a.get("kind"), "original": original, "link": a.get("drive_link"),
-                            "script": a.get("script"), "text": a.get("transcript") or "",
+                            "script": a.get("script"), "also": a.get("also"), "text": a.get("transcript") or "",
                             "story": a.get("story") if a.get("unassigned") else None,
                             # for grouping in the list: index only, the files stay where they are
                             "episode": None if a.get("unassigned") else os.path.basename(a.get("episode_dir") or "").split("_", 1)[-1] or None,
