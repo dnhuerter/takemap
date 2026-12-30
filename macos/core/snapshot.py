@@ -103,10 +103,10 @@ def overview_items(items, stage, offset=0, size=None):
             last = time.monotonic()
 
 def document_links(links):
-    """Drive ID per document, by full name and by file name. Copies that share a file name stay without a link."""
+    """Drive ID or local file per document, by full name and by file name. Copies that share a file name stay without a link."""
     found = defaultdict(set)
     for name, link in links:
-        if re.fullmatch(r'[A-Za-z0-9_-]{10,256}',link or ''):
+        if re.fullmatch(r'[A-Za-z0-9_-]{10,256}|file:.+',link or ''):
             for key in {name,Path(name).name}:
                 found[unicodedata.normalize('NFC',key)].add(link)
     return {name:ids.pop() for name,ids in found.items() if len(ids)==1}
@@ -121,7 +121,7 @@ def plan_days(project):
             days[name].add(entry['date'])
     return days
 
-def summary(title, tracks, names, states, reviews, when, indexed, links=(), plans=None):
+def summary(title, tracks, names, states, reviews, when, indexed, links=(), plans=None, papers=()):
     links=document_links(links)
     groups=defaultdict(list)
     scripts=defaultdict(list)
@@ -180,15 +180,22 @@ def summary(title, tracks, names, states, reviews, when, indexed, links=(), plan
             label_status=str(len(tg))+(' recording' if len(tg)==1 else ' recordings')
         elif not indexed and label_status=='Check match':
             label_status='Audio and script'  # nothing to check before there is a transcript
-        shown=docs or ([Path(doc).name] if doc else [])
-        planned=[Path(n).name for n,days in (plans or {}).items() if days&set(dates)]
+        # The script that counts comes first, then every other document that names the episode.
+        drafts=sorted(scripts.get(k,()),key=detection.script_rank,reverse=True)
+        planned=[n for n,days in (plans or {}).items() if days&set(dates) or k and editorial.episode(n)==k]
+        others=[n for n in papers if k and editorial.episode(n)==k]
+        paths={}
+        for name in drafts+planned+others:
+            paths.setdefault(Path(name).name,name)
+        shown=list(dict.fromkeys((docs or ([Path(doc).name] if doc else []))+[Path(n).name for n in drafts]))
+        planned,others=([*dict.fromkeys(Path(n).name for n in found)] for found in (planned,others))
         ids={}
-        for name in shown+planned:
-            full=best if best and Path(best).name==name else name
+        for name in shown+planned+others:
+            full=paths.get(name,name)
             link=links.get(unicodedata.normalize('NFC',full)) or links.get(unicodedata.normalize('NFC',name))
             if link:
                 ids[name]=link
-        result.append(dict(links=ids,plans=planned,code=k,name=label,kind=entry['kind'],number=entry.get('number'),
+        result.append(dict(links=ids,plans=planned,papers=others,code=k,name=label,kind=entry['kind'],number=entry.get('number'),
             date=dates[-1] if dates else '',status=label_status,
             seconds=round(sum(t.get('duration_s') or 0 for t in tg)),count=len(tg),
             note=note,script=Path(doc).name if doc else '',documents=shown,
@@ -213,6 +220,13 @@ def summary(title, tracks, names, states, reviews, when, indexed, links=(), plan
     progress('overview', done=100, total=100)
     return result_data
 
+def local_link(cache, name):
+    """A document next to the recordings, for projects sorted in the background. finished.json names their folders."""
+    folders=load(cache/'finished.json',{})
+    root=folders.get('documents') or ''
+    root=folders.get('recordings') if root.startswith('drive:') else root
+    return 'file:'+name if root and not root.startswith('drive:') and (Path(root)/name).is_file() else None
+
 def saved(cache):
     progress('archive')
     archive=load(cache/'archive_index.json')
@@ -220,10 +234,12 @@ def saved(cache):
     reviews=load(cache/'script_review.json',{})
     title=(project.get('memory') or {}).get('name') or {}
     title=title.get('name') or cache.parent.name
-    docs=[d['name'] for d in project.get('documents',[]) if d.get('kind')=='script']
+    documents=project.get('documents',[])
+    docs=[d['name'] for d in documents if d.get('kind')=='script']
     stamp=max(p.stat().st_mtime for p in (cache/'archive_index.json',cache/'script_review.json') if p.is_file())
     return summary(title,archive,docs,project.get('workspace',{}).get('episodes',{}),reviews,stamp,True,
-                   [(d['name'],d.get('id')) for d in project.get('documents',[])],plan_days(project))
+                   [(d['name'],d.get('id') or local_link(cache,d['name'])) for d in documents],plan_days(project),
+                   [d['name'] for d in documents if d.get('kind') not in ('script','plan')])
 
 def files(base,suffixes):
     if not base.is_dir():
@@ -280,6 +296,7 @@ def scan(docs,audio,google=None):
     else:
         local = Path(docs)
         names = [str(p.relative_to(local)) for p in counted(files(local,DOC),'documents')]
+        links = {n: 'file:'+n for n in names}
         title = Path(audio).parent.name if audio!=docs and Path(audio).parent==local.parent else Path(audio).name
     scripts=[dict(name=Path(n).name,folder=str(Path(n).parent)+'/') for n in names]
     tracks={}

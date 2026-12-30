@@ -561,18 +561,18 @@ function trackState({track:t,start,end,by,part,other},info,base,length){
 function drawFiles(info){
   const {row,track}=opened,documents=byId('files'),recordings=byId('heads');
   const tracks=laneTracks(track),axis=track&&sessionAxis(track,info);
-  const counts=new Map([[documents,0],[recordings,0]]),groups=new Map();
+  const groups=new Map();
+  let count=0;
   documents.replaceChildren();
   recordings.replaceChildren();
-  function add(area,group,kind,name,detail,action,active,state){
+  function add(group,kind,name,detail,action,active,state){
     if(!groups.has(group)){
       const list=element('ul');
       list.setAttribute('aria-label',group);
       groups.set(group,list);
-      if(area===recordings)area.append(element('h4',group,'group-name'));
-      area.append(list);
+      recordings.append(element('h4',group,'group-name'),list);
     }
-    counts.set(area,counts.get(area)+1);
+    count++;
     const item=element('li'),line=element(action?'button':'div',undefined,'file');
     // Names often differ only at their end, so the middle is what gives way.
     const text=element('b'),cut=Math.max(0,name.length-14);
@@ -589,25 +589,31 @@ function drawFiles(info){
     item.append(line);
     groups.get(group).append(item);
   }
+  const papers=element('ul');
   const addDocument=(type,name)=>{
-    const open=openDocument(row,name);
-    add(documents,'Related files','document',name,type+(open?' ↗':''),open);
+    const open=openDocument(row,name),item=element('li'),line=element(open?'button':'div',undefined,'file related'),text=element('span',type+': ');
+    text.append(element('b',name));
+    line.append(icon('document'),text);
+    if(open)line.onclick=open;
+    item.append(line);
+    papers.append(item);
   };
   const rest=row.recordings.filter(t=>!tracks.includes(t)).sort((a,b)=>!!a.video-!!b.video);
   for(const t of [...tracks,...rest]){
     const place=tracks.includes(t)&&axis.tracks.find(x=>x.track===t);
-    add(recordings,!place&&tracks.length?'More files':t.video?'Video':'Audio',t.video?'video':place||!tracks.length?'audio':'sound',t.name,place||!t.seconds?'':clock(t.seconds),
+    add(!place&&tracks.length?'More files':t.video?'Video':'Audio',t.video?'video':place||!tracks.length?'audio':'sound',t.name,place||!t.seconds?'':clock(t.seconds),
       ()=>{if(t!==track)openEpisode(current.rows[t.row],t)},t===track,place&&trackState(place,info,axis.base,axis.length));
   }
   const scripts=row.kind==='documents'?[]:[...new Set([row.script,...row.documents||[]])].filter(Boolean);
   for(const name of scripts)addDocument('Script',name);
-  if(!row.recordings.length)for(const name of row.files)add(recordings,'Audio','audio',name,'');
+  if(!row.recordings.length)for(const name of row.files)add('Audio','audio',name,'');
   if(row.kind==='documents')for(const name of row.documents||[])addDocument(isSheet(name)?'Sheet':'Doc',name);
-  for(const name of row.plans||[])addDocument('Plan',name);
-  for(const [area,title] of [[documents,'Related files'],[recordings,'Audio & video']]){
-    const count=counts.get(area);
-    if(count)area.prepend(heading(title,count+(count===1?' file':' files')));
-  }
+  for(const name of row.plans||[])addDocument('Production plan',name);
+  for(const name of row.papers||[])addDocument('Document',name);
+  const titled=(area,title,count)=>count&&area.prepend(heading(title,count+(count===1?' file':' files')));
+  if(papers.children.length)documents.append(papers);
+  titled(documents,'Related files',papers.children.length);
+  titled(recordings,'Audio & video',count);
 }
 function drawWave(){
   opened.drawn=opened.zoom;
