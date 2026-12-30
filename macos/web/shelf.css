@@ -8,32 +8,34 @@
 #shelf .card:active{transform:none}
 .card:focus-visible{outline-color:#f3f0e7}
 .art{position:absolute;inset:0;container-type:inline-size;transition:opacity 170ms ease-out}
-.art img{position:absolute;bottom:0;left:0;width:100%;height:min(116cqw,calc(100% - 46cqw));object-fit:cover;object-position:46% 100%}
-.art img[src^=sharpener]{object-fit:contain;object-position:100% 100%}
+.art img{position:absolute;bottom:0;left:0;width:100%;height:min(116cqw,calc(100% - 40cqw));object-fit:cover;object-position:46% 100%}
+.art img[src^=sharpener]{object-position:100% 100%}
+/* In the menu the object takes the whole height. */
+#photo .art img{height:100%;object-position:48% 50%}
+#photo .art img[src^=sharpener]{object-position:60% 100%}
 .card-copy{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:1fr auto;padding:6cqw 6cqw 0;transition:opacity 150ms}
 .card-copy>*{line-height:1.2}
-.card-copy .number{font-size:max(12px,4.6cqw)}
-.card-copy svg{width:max(12px,4.6cqw);fill:none;stroke:currentColor;stroke-width:2.2}
-.card-copy b{grid-column:1/-1;font-size:10.6cqw;font-weight:680;letter-spacing:-.035em;margin:2.6cqw 0 2.8cqw}
+.card-copy svg{align-self:center;width:max(12px,4.6cqw);fill:none;stroke:currentColor;stroke-width:2.2}
+.card-copy b{font-size:10.6cqw;font-weight:680;letter-spacing:-.035em;margin:0 0 2.2cqw}
 .card-copy .motto{grid-column:1/-1;font-size:max(12px,5.6cqw);font-weight:560;letter-spacing:-.01em;line-height:1.3}
 /* The same words as on the menu's picture, so the card already says what a click does. */
 .card>.card-label{position:absolute;inset:61% 16cqw auto;width:auto;font-size:8.4cqw;opacity:0;transform:translateY(6px);transition:opacity 150ms,transform 200ms var(--snap)}
 #shelf:not(.sliding) .card:is(:hover,:focus-visible)>.card-label,.chosen>.card-label{opacity:1;transform:none}
-#shelf:not(.sliding) .card:not([data-module=audiomap]):is(:hover,:focus-visible) .art{opacity:.2}
+#shelf:not(.sliding) .card:is(:hover,:focus-visible) .art{opacity:.2}
 .card:is(:hover,:focus-visible)>.card-label>span:last-child{animation:blink 1.1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 #shelf.sliding{background:none;pointer-events:none}
 .sliding .chosen{position:fixed;z-index:1}
 .sliding .chosen>*:not(.art){opacity:0}
 .entering #photo,.waiting #photo{visibility:hidden}
-.entering .left>*{animation:enter 420ms 260ms var(--snap) backwards}
-.entering .chooser{animation-delay:320ms}
-.entering .actions{animation-delay:380ms}
+.entering .left>*{animation:enter 320ms 140ms var(--snap) backwards}
+.entering .chooser{animation-delay:180ms}
+.entering .actions{animation-delay:220ms}
 .waiting .left{opacity:0;transition:opacity 160ms}
 @keyframes enter{from{opacity:0;transform:translateY(16px)}}
-/* Below the gold contacts. */
-#start[data-module=audiomap] #archive{padding-top:24vh}
-/* Only the memory card is calm enough to carry the words. */
-#start:not([data-module=audiomap]) #archive{align-items:start;padding-top:clamp(28px,5vh,60px)}
+/* The words show on hover here too, over the faded picture. */
+#archive .card-label{opacity:0;transition:opacity 150ms}
+#archive:is(:hover,:focus-visible) .card-label{opacity:1}
+#photo:has(#archive:is(:hover,:focus-visible)) .art{opacity:.2}
 #start:not([data-module=audiomap]) #drive{display:none}
-@media(max-width:670px){#photo .art img{height:100%}#start #archive{padding-top:0}#shelf{display:block;overflow-y:auto}.card{display:block;width:100%;height:150vw;margin-bottom:16px}}
+@media(max-width:670px){#shelf{display:block;overflow-y:auto}.card{display:block;width:100%;height:150vw;margin-bottom:16px}}

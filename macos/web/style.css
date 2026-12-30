@@ -220,8 +220,8 @@ nav:has(#types[hidden]) #time{display:none}
 .range-nav button{color:var(--red);text-align:left}
 .range-nav button:hover{text-decoration:underline;text-underline-offset:4px}
 .range-nav span{text-align:right;color:var(--soft)}
-#photo{background:var(--tone);--card-edge:clamp(14px,1.9vw,30px);margin:var(--card-edge) var(--card-edge) var(--card-edge) 0;border-radius:6px 6px 36px 36px;transition:background 170ms ease-out}
-#photo.show{background:none;margin:0;border-radius:0}
+#photo{background:var(--tone);transition:background 170ms ease-out}
+#photo.show{background:none}
 #photo.show .art{opacity:0}
 #drawer{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;visibility:hidden;opacity:0;color:var(--ink);padding:clamp(22px,3.8vh,64px) 3.8vw;transition:opacity 155ms ease-out,visibility 0s 160ms}
 .show #drawer{visibility:visible;opacity:1;transition-delay:0s}

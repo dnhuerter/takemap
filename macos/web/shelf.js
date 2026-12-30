@@ -31,12 +31,16 @@ async function slideCard(name,back){
   shelf.hidden=start.hidden=false;
   if(!reduce.matches){
     const place=node=>{const {left,top,width,height}=node.getBoundingClientRect();return {left:left+'px',top:top+'px',width:width+'px',height:height+'px'}};
-    const steps=[place(card),place(photo)];
-    const timing={duration:640,easing:'cubic-bezier(.6,0,.12,1)',fill:'both',direction:back?'reverse':'normal'};
+    const steps=[card,photo].map(place);
+    steps[0].borderRadius=getComputedStyle(card).borderRadius;steps[1].borderRadius='0px';
+    const picture=node=>{const img=node.querySelector('.art img');return {height:img.offsetHeight/node.offsetHeight*100+'%',objectPosition:getComputedStyle(img).objectPosition}};
+    const pictures=[card,photo].map(picture);
+    const timing={duration:420,easing:'cubic-bezier(.6,0,.12,1)',fill:'both',direction:back?'reverse':'normal'};
     shelf.classList.add('sliding');start.classList.toggle('entering',!back);start.classList.toggle('waiting',back);
     card.classList.add('chosen');
     const moves=cards.map(c=>c===card?c.animate(steps,timing):
       c.animate([{transform:'none'},{transform:'translateX('+(cards.indexOf(c)<cards.indexOf(card)?-105:105)+'vw)'}],timing));
+    moves.push(card.querySelector('.art img').animate(pictures,timing));
     await Promise.allSettled(moves.map(m=>m.finished));
     for(const m of moves)m.cancel();
     card.classList.remove('chosen');shelf.classList.remove('sliding');start.classList.remove('entering','waiting');
