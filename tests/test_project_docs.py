@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from datetime import date  # noqa: E402
 
+from detection import follow_script, parse_name, reads_script  # noqa: E402
 from project_docs import (build_index, classify, homes, match_by_name, match_plan, missed_recordings,  # noqa: E402
                           open_points, parse_freetext, parse_plan, plan_check, plan_question, production_memory, read_text,
                           script_setup, setup_check)
@@ -16,7 +17,7 @@ SOLO = ("SHOW (case, 2017)\nS01E05: Title\nCall-To-Action:\n"
         "Author B: Hi, this is Author B, the voice from off. You can support us now.\n"
         "Section 1: Opening\n" + "It is quiet in the courtroom when the witness speaks about that day. " * 20 +
         "\nMy name is Host and this is the show.\nCredits:\nArtikel: Some article\nArtikel: Another one\n")
-from report_mail import mail_text, session_text  # noqa: E402
+from report_mail import headline, mail_text, script_part, session_text  # noqa: E402
 
 FIX = ROOT / "benchmarks" / "fixtures"
 
@@ -43,7 +44,7 @@ class ProjectDocsTest(unittest.TestCase):
         check = plan_check([rep], match_plan([rep], index()["plan"]))
         self.assertEqual(check["missing"], [{"code": "missing_tracks", "planned": 2, "found": 1}])
         text = session_text([rep], {"episode_dir": "X"}, [""], lang="en", plan=check)
-        self.assertIn("The ZOOM F6 files belong to the planned interview at Studio B: Host A's track (Tr1) is there", text)
+        self.assertIn("The ZOOM F6 file belongs to the planned interview at Studio B: Host A's track (Tr1) is there", text)
         self.assertIn("Heads-up:\nThe interview was planned with 2 tracks, only 1 arrived", text)
         self.assertIsNone(match_plan([dict(rep, recorded_at="2026-12-01")], index()["plan"]))
 
@@ -82,11 +83,52 @@ class ProjectDocsTest(unittest.TestCase):
         self.assertEqual(plan_question([{"file": "Aufnahme 3.3.26.wav"}], plan), {"code": "plan_unknown_day", "day": "2026-03-03"})
         self.assertIn("which one is it?", mail_text({"file": "x.wav", "tips": [plan_question([{"file": "Interview Noa.wav"}], plan)]},
                                                      {"episode_dir": "X"}, "", lang="en"))
-        docs = [{"name": "Kim.txt", "setup": script_setup("Kim.txt", "Noa: Hello and welcome.\nKim: Thanks, glad to be here.\n")}]
+        docs = [{"name": "Kim.txt", "setup": script_setup("Kim.txt", "Noa: Hello and welcome to our weekly letter show.\nKim: Thanks.\n")}]
         e = match_plan([{"file": "Interview Kim.wav"}], [], docs)
         self.assertEqual(({p["name"] for p in e["people"]}, e["matched_by"]), ({"Noa", "Kim"}, "script"))
         rep = {"file": "Interview Kim.wav", "content": "speech"}
         self.assertEqual(plan_check([rep], e)["missing"], [])  # two voices on one mic is fine without a plan
+
+    def test_part_of_a_script_is_no_interview(self):
+        # one script gives the host's name a second voice, the notes name one guest: both used to read "interview"
+        text = "Section 1: Opening\n" + "The harbour was silent when the first ship came in that night. " * 20 + \
+               "\nSection 2: Format (= recurring element)\nEvery week we open one unsolved letter together.\n" + \
+               "Section 3: Ending\n" + " ".join(f"evidence{i} closes chapter{i}" for i in range(60))
+        docs = [{"name": "ABC S01 E06 Harbour.txt", "kind": "script", "setup": script_setup("ABC S01 E06 Harbour.txt", text)},
+                {"name": "x.txt", "setup": script_setup("x.txt", "Noa: Hello and welcome to our weekly letter show.\nKim: Thanks.\n")}]
+        entries = [{"date": None, "kind": "interview", "people": [{"name": "Noa", "role": "host"}, {"name": "Kim", "role": "guest"}]}]
+        take = {"file": "ABC S1E6_Part2_Noa.wav", "content": "speech", "source_type": "studio", "script": "ABC S01 E06 Harbour.txt",
+                "name_parts": parse_name("ABC S1E6_Part2_Noa.wav"), "recorded_at": "2027-02-07T10:00:00"}
+        spoken = [{"text": " ".join(f"evidence{i} closes chapter{i}" for i in range(60))}]
+        fidelity, passage = follow_script(spoken, text)
+        self.assertGreater(fidelity, .9)  # compared with the part it reads, not with the whole script
+        self.assertGreater(passage[0], .5)
+        planned = [{"date": "2027-02-07", "kind": "interview", "people": entries[0]["people"]}]
+        for known in ({}, {"script_fidelity": fidelity, "script_passage": passage}):  # by name alone, and by transcript
+            rep = dict(take, **known)
+            self.assertTrue(reads_script([rep]))
+            for plan in ([], entries, planned):
+                entry = match_plan([rep], plan, docs)
+                self.assertEqual((entry["kind"], [p["name"] for p in entry["people"]]), ("host", ["Noa"]))
+            check = plan_check([rep], entry)
+            self.assertEqual(check["names"][rep["file"]]["name"], "Noa")
+            rep["display_name"] = display_name(rep, check["names"][rep["file"]], lang="en")
+            self.assertEqual(rep["display_name"], "Noa, voice track, studio, part 2")
+            mail = session_text([rep], {}, [""], lang="en", plan=check)
+            self.assertNotIn("interview", mail)
+            self.assertIn("Part 2", mail)
+            self.assertEqual("It covers the script from about" in mail, bool(known))
+        self.assertIn("Noa recorded part 2 of the script for S1E6 on Sunday.",
+                      headline(9, [("studio", ["Noa"], take["recorded_at"], script_part([take], "en"))], "en"))
+        plain = {"file": "Noa.wav", "content": "speech"}  # the host's name alone, no script: still no interview
+        self.assertIsNone(match_by_name([plain], entries, docs))
+        self.assertFalse(reads_script([dict(take, file="Interview S1E6 Part2 Noa.wav")]))
+        self.assertFalse(reads_script([dict(take, script_fidelity=.1)]))  # the transcript says something else
+        self.assertFalse(reads_script([take, dict(take, file="b.wav")]))
+        # a section the script calls recurring sits in the template and is never reported as missing
+        archive = {"a.wav": {"script": "ABC S01 E06 Harbour.txt", "transcript": spoken[0]["text"]}}
+        silent = production_memory({"documents": docs}, {}, archive)["scripts"][0]["missing_sections"]
+        self.assertEqual(silent, ["Section 1 Opening"])
 
     def test_homes_from_script(self):
         text = ("Noa: Kim, 34, aus Leipzig, kennt den Hof seit Jahren.\nNoa: Lio lebt in Halle-Neustadt.\n"

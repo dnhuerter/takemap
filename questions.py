@@ -153,25 +153,25 @@ def checklist_html(qs: list[dict], figures: dict, archive: dict, lang: str) -> s
     t, e = TEXT[lang], html.escape
     if not qs:
         return ""
-    colours = {"new": "#141413", "unsure": "#c0633c", "missing": "#d8d3c6"}
+    colours = {"new": "#161614", "unsure": "#be2616", "missing": "#c3bfb5"}
     total = sum(figures.values()) or 1
     bar = "".join(f'<td width="{max(2, round(100 * v / total))}%" style="height:8px;background:{colours[k]};'
                   f'font-size:0;line-height:0">&nbsp;</td>' for k, v in figures.items() if v)
-    legend = "".join(f'<td style="padding:8px 18px 0 0;font-size:13px;color:#6b675e;white-space:nowrap">'
+    legend = "".join(f'<td style="padding:8px 18px 0 0;font-size:13px;color:#625f58;white-space:nowrap">'
                      f'<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:{colours[k]};'
                      f'margin-right:6px"></span>{v} {e(t[k])}</td>' for k, v in figures.items())
     rows = "".join(
-        f'<tr><td style="padding:14px 14px 14px 0;vertical-align:top;font:13px Menlo,\'SF Mono\',monospace;color:#c0633c;'
-        f'white-space:nowrap">{e(q["id"])}</td><td style="padding:14px 0;vertical-align:top;border-top:1px solid #e3dfd4">'
-        f'{e(line(q, archive, lang))}<div style="font-size:13px;color:#6b675e;margin-top:4px">'
+        f'<tr><td style="padding:14px 14px 14px 0;vertical-align:top;color:#be2616;'
+        f'white-space:nowrap">{e(q["id"])}</td><td style="padding:14px 0;vertical-align:top;border-top:1px solid #c3bfb5">'
+        f'{e(line(q, archive, lang))}<div style="font-size:13px;color:#625f58;margin-top:4px">'
         f'{e(t["settles"].format(n=q["impact"]) if q["impact"] > 1 else t["settles_one"])}</div></td></tr>' for q in qs)
-    return (f'<h2 style="font:400 22px/1.2 Georgia,serif;margin:8px 0 14px">{e(t["head"])}</h2>'
+    return (f'<h2 style="font-size:20px;line-height:1.2;letter-spacing:-.4px;margin:0 0 14px">{e(t["head"])}</h2>'
             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:4px;'
             f'overflow:hidden"><tr>{bar}</tr></table>'
             f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>{legend}</tr></table>'
-            f'<p style="margin:18px 0 4px;color:#6b675e;font-size:14px">{e(t["intro"].format(id=qs[0]["id"]))}</p>'
+            f'<p style="margin:18px 0 4px;color:#625f58;font-size:14px">{e(t["intro"].format(id=qs[0]["id"]))}</p>'
             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}</table>'
-            '<hr style="border:0;border-top:1px solid #e3dfd4;margin:12px 0 28px">')
+            '<hr style="border:0;border-top:1px solid #c3bfb5;margin:12px 0 28px">')
 
 
 def _assign(store: dict, qid: str, name: str, archive: dict, library: dict, t: dict, done: list[str],
