@@ -16,15 +16,12 @@ from datetime import date, datetime
 from email.message import EmailMessage
 from pathlib import Path
 
-from google_auth_httplib2 import AuthorizedHttp
-from google.oauth2 import service_account
-from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from googleapiclient.http import MediaIoBaseDownload
-from httplib2 import Http, HttpLib2Error
+from httplib2 import HttpLib2Error
 
 import config
 import daw
+import drive
 import drive_docs
 import editorial
 import local_copies
@@ -54,14 +51,6 @@ BASE_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = config.file()
 _env_first = config.get
 
-
-def _default_key_file() -> str:
-    # First JSON file in the local Credentials folder that is no Google sign-in of shares.py (the folder is excluded via .gitignore)
-    found = [p for p in sorted((BASE_DIR / "Credentials").glob("*.json")) if not p.name.startswith("oauth_")]
-    return str(found[0]) if found else str(BASE_DIR / "Credentials/service-account.json")
-
-
-KEY_FILE = Path(_env_first("AVMAPPER_KEY_FILE", "PODCAST_HELPER_KEY_FILE", default=_default_key_file()))
 SCRIPTS_FOLDER_ID = _env_first("AVMAPPER_SCRIPTS_FOLDER_ID", "PODCAST_HELPER_SCRIPTS_FOLDER_ID")
 RECORDINGS_FOLDER_ID = _env_first("AVMAPPER_RECORDINGS_FOLDER_ID", "PODCAST_HELPER_RECORDINGS_FOLDER_ID")
 # Local mirror of the recordings folder (e.g. Google Drive for desktop): read originals there instead of downloading
@@ -128,7 +117,6 @@ if LOCAL_ONLY:
     RECORDINGS_FOLDER_ID = SCRIPTS_FOLDER_ID = RECORDINGS_DIR = PROJECT_FOLDER_ID = ALLOWED_UPLOADER_EMAIL = PROJECT_TITLE = ""
     PROJECT_FOLDER_ID = os.environ.get("AVMAPPER_DRIVE_DOCUMENTS", "")  # documents on Drive, recordings on the Mac
 
-SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]  # avmapper never changes anything in Drive
 AUDIO_EXTENSIONS = {".aac", ".m4a", ".mp3", ".ogg", ".opus", ".oga", ".wav", ".aiff", ".flac"}
 # Video: only the sound is analysed (ffmpeg reads the audio stream), the original stays where it is
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mxf", ".mts", ".avi", ".mkv"}
@@ -162,68 +150,6 @@ WHISPER_MODEL = _env_first(
 )
 
 TRANSCRIPTION_RUNS = 3  # after this many failed runs a recording is indexed without its text
-RETRIES = 3  # Drive hiccups (timeout, 5xx, rate limit, network): the client retries with backoff
-
-
-def get_drive_service():
-    if SHARED_FOLDER_ID and not local_copies.TEMPORARY:  # the avmapper Google account, view only
-        import shares
-        return build("drive", "v3", credentials=shares.credentials())
-    creds = service_account.Credentials.from_service_account_file(str(KEY_FILE), scopes=SCOPES)
-    return build("drive", "v3", http=AuthorizedHttp(creds, http=Http(timeout=30)))  # a stalled connection is tried again soon
-
-
-def list_files(service, folder_id: str) -> list[dict]:
-    if not folder_id:
-        return []
-    files: list[dict] = []
-    page_token = None
-    while True:
-        resp = (
-            service.files()
-            .list(
-                q=f"'{folder_id}' in parents and trashed = false",
-                pageSize=100, supportsAllDrives=True, includeItemsFromAllDrives=True,
-                pageToken=page_token,
-                fields="nextPageToken, files(id, name, size, mimeType, createdTime, modifiedTime, webViewLink, owners(emailAddress, displayName))",
-            )
-            .execute(num_retries=RETRIES)
-        )
-        files.extend(resp.get("files", []) or [])
-        page_token = resp.get("nextPageToken")
-        if not page_token:
-            break
-    return files
-
-
-def walk(service, folder_id: str) -> list[dict]:
-    """All files in the folder tree, each with its folder path ("Scripts/Episode 3/") under "folder"."""
-    roots = [r for r in folder_id.split(",") if r]  # several folders one person shared form one project
-    files, folders = [], [(r, "") for r in roots]
-    if len(roots) > 1:  # keep each folder's name, it is context ("Skripte Person A")
-        folders = [(r, service.files().get(fileId=r, fields="name", supportsAllDrives=True).execute(num_retries=RETRIES).get("name", "") + "/") for r in roots]
-    while folders:  # whole tree: plans often sit in subfolders; the folder path is context ("scripts for ...")
-        folder_id, path = folders.pop()
-        for f in list_files(service, folder_id):
-            if f.get("mimeType") == "application/vnd.google-apps.folder":
-                folders.append((f["id"], f"{path}{f.get('name', '')}/"))
-            else:
-                files.append(dict(f, folder=path, parent_id=folder_id))  # not "path": that key means a local file
-    return files
-
-
-def download_file(service, file_id: str, dest_path: Path) -> Path:
-    dest_path = Path(dest_path)
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-    request = service.files().get_media(fileId=file_id, supportsAllDrives=True)
-    part = dest_path.with_name(".part")  # the real name appears only once the file is complete
-    with part.open("wb") as fh:
-        downloader = MediaIoBaseDownload(fh, request)
-        done = False
-        while not done:
-            _, done = downloader.next_chunk(num_retries=RETRIES)
-    part.replace(dest_path)
-    return dest_path
 
 
 def format_mm_ss(seconds: float) -> str:
@@ -495,30 +421,6 @@ def estimate_time_window(
     return f"[{format_mm_ss(start_s)} - {format_mm_ss(end_s)}]", start_s, source_tag
 
 
-def fetch_doc_comments(service, file_id: str) -> list[dict]:
-    if not file_id:
-        return []
-    all_comments: list[dict] = []
-    page_token = None
-    while True:
-        resp = (
-            service.comments()
-            .list(
-                fileId=file_id,
-                pageSize=100,
-                pageToken=page_token,
-                includeDeleted=False,
-                fields="nextPageToken,comments(id,content,author(displayName),createdTime,resolved,quotedFileContent(value))",
-            )
-            .execute(num_retries=RETRIES)
-        )
-        all_comments.extend(resp.get("comments", []) or [])
-        page_token = resp.get("nextPageToken")
-        if not page_token:
-            break
-    return all_comments
-
-
 def format_feedback_block(entry: dict) -> str:
     tags = []
     if entry.get("resolved"):
@@ -671,7 +573,7 @@ def load_project_index(service, script_texts: list | None = None, scripts: list 
     """Read the project folder (Drive and/or local), classify the documents, parse the plan.
     The result holds private project data and is cached only locally in .cache/ (gitignored)."""
     sources: list[tuple[str, str, dict | None]] = list(drive_docs.read(
-        service, walk(service, PROJECT_FOLDER_ID), CACHE_DIR / "document_texts", recording_key, download_file, RETRIES))
+        service, drive.walk(service, PROJECT_FOLDER_ID), CACHE_DIR / "document_texts", recording_key, drive.download_file, drive.RETRIES))
     if PROJECT_DIR and Path(PROJECT_DIR).is_dir():
         sources += [(str(p.relative_to(PROJECT_DIR)), read_text(p), None)
                     for p in sorted(Path(PROJECT_DIR).rglob("*")) if p.is_file()]
@@ -830,7 +732,7 @@ def sync_episode_feedback(
     told = {i for e in state["episodes"].values() for i in e.get("known_comment_ids", [])}  # a new folder makes no comment new
 
     raw_comments = [dict(c, _for=v.get("owner")) for v in versions or [{"id": script_file_info["id"]}]
-                    for c in fetch_doc_comments(service, v["id"])]
+                    for c in drive.fetch_doc_comments(service, v["id"])]
     new_raw = [c for c in raw_comments if c.get("id") and c.get("id") not in known_ids]
     if not new_raw:
         return {"feedback_file": str(feedback_file) if feedback_file.exists() else None, "new_count": 0}
@@ -915,10 +817,10 @@ def save_seen_state(state: dict) -> None:
 
 def gather_sources(service) -> tuple[list[dict], list[dict], dict]:
     """Step 1: recordings (Drive, local folders, external drives) and scripts. Returns (audio_items, scripts, mounted)."""
-    recordings = walk(service, RECORDINGS_FOLDER_ID)  # subfolders too (e.g. "done")
-    scripts = list_files(service, SCRIPTS_FOLDER_ID)
+    recordings = drive.walk(service, RECORDINGS_FOLDER_ID)  # subfolders too (e.g. "done")
+    scripts = drive.list_files(service, SCRIPTS_FOLDER_ID)
     if SHARED_FOLDER_ID:  # recordings and scripts anywhere in the shared folder
-        recordings = walk(service, SHARED_FOLDER_ID)
+        recordings = drive.walk(service, SHARED_FOLDER_ID)
         scripts = [f for f in recordings if Path(f.get("name", "")).suffix.lower() in SCRIPT_EXTENSIONS
                    or f.get("mimeType") == "application/vnd.google-apps.document"]
 
@@ -1037,7 +939,7 @@ def process_new(service, new_items: list[dict], scripts: list[dict], seen_ids: s
             local_audio = DOWNLOAD_DIR / "by-id" / key / filename
             try:
                 if not local_copies.complete(local_audio, item):
-                    download_file(service, file_id, local_audio)
+                    drive.download_file(service, file_id, local_audio)
             except (HttpError, HttpLib2Error, OSError) as exc:
                 warn(f"download of {name} failed, retried on the next scan", exc)
                 fail(item)
@@ -1068,13 +970,13 @@ def process_new(service, new_items: list[dict], scripts: list[dict], seen_ids: s
                     safe = re.sub(r'[\\/:]+', "_", s_name)
                     target_script = DOWNLOAD_DIR / f"{safe}.txt"
                     target_script.parent.mkdir(parents=True, exist_ok=True)
-                    data = service.files().export(fileId=matched_script["id"], mimeType="text/plain").execute(num_retries=RETRIES)
+                    data = service.files().export(fileId=matched_script["id"], mimeType="text/plain").execute(num_retries=drive.RETRIES)
                     target_script.write_bytes(data if isinstance(data, bytes) else str(data).encode("utf-8"))
                     local_script = target_script
                 else:
                     safe = re.sub(r'[\\/:]+', "_", s_name)  # names from a shared folder must not lead out of downloads
                     target_script = DOWNLOAD_DIR / (safe if Path(safe).suffix else f"{safe}{s_ext}")
-                    local_script = download_file(service, matched_script["id"], target_script)
+                    local_script = drive.download_file(service, matched_script["id"], target_script)
             except (HttpError, HttpLib2Error, OSError) as exc:
                 warn(f"script download for {name} failed, retried on the next scan", exc)
                 fail(item)
@@ -1369,7 +1271,7 @@ def scan() -> None:
     state = load_seen_state()
     load_feedback_state()
     resend_mails()
-    service = None if LOCAL_ONLY and not PROJECT_FOLDER_ID else get_drive_service()
+    service = None if LOCAL_ONLY and not PROJECT_FOLDER_ID else drive.get_drive_service()
     audio_items, scripts, mounted = gather_sources(service)
     seen_ids = set(state.get("seen_ids", []))
     if LOCAL_ONLY:  # the text first: reading a big document folder can take long, and the app shows how many are done

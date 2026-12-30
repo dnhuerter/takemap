@@ -6,6 +6,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_new_recordings as scan  # noqa: E402
+import drive  # noqa: E402
 from detection import confidence, match_script, match_spoken, parse_name  # noqa: E402
 from report_mail import mail_text  # noqa: E402
 
@@ -81,7 +82,7 @@ class ScriptLinkTest(unittest.TestCase):
             scripts = [dict(docs[1], folder="")]
             with mock.patch.multiple(scan, PROJECT_FOLDER_ID="project", PROJECT_DIR="", CACHE_DIR=Path(tmp),
                                      WORKSPACE_DIR="", ARCHIVE_INDEX=Path(tmp)/"empty", SHARED_FOLDER_ID=""), \
-                    mock.patch.object(scan, "walk", return_value=docs), \
+                    mock.patch.object(drive, "walk", return_value=docs), \
                     mock.patch.object(scan.releases, "plan", return_value=[]):
                 scan.load_context(service, scripts, [], [])
             self.assertEqual(sorted(s["id"] for s in scripts), ["ready", "work"])

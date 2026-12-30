@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_new_recordings as c
+import drive
 import detection
 import timeline
 
@@ -47,7 +48,7 @@ class RecordingIdentityTest(unittest.TestCase):
                     "content": "speech", "source_type": "field_recorder", "duration_s": 30,
                     "recorded_at": when, "time_source": "bwf" if when else None}
 
-        with patch.object(c, "describe", side_effect=describe), patch.object(c, "download_file", self.download), \
+        with patch.object(c, "describe", side_effect=describe), patch.object(drive, "download_file", self.download), \
              patch.object(c, "transcribe_with_segments", side_effect=lambda p, key: [{"text": p.read_text()}]):
             return c.process_new(None, self.items, [], set())
 

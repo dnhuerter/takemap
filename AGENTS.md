@@ -6,13 +6,14 @@ Read this before changing code. Update it in the same pull request when a module
 
 | Module | Owns |
 |---|---|
-| `check_new_recordings.py` | The nightly run: `scan()` calls the steps in order. Also still holds Drive access, the transcript cache, feedback sync and mail sending. **It must not grow.** |
+| `check_new_recordings.py` | The nightly run: `scan()` calls the steps in order. Also still holds the transcript cache, feedback sync and mail sending. **It must not grow.** |
 | `detection.py` | What a recording is: names and episode codes, device, source, time, content, quality, voices, sessions, script match by name or spoken text, whether a take reads a script and which passage, confidence |
 | `analyse_audio.py` | Audio models. Runs as a separate process in `.venv-analysis`; nothing imports it |
 | `transcribe_audio.py` | Whisper. Runs as a separate process in `.venv-whisper`; nothing imports it |
 | `workers.py` | Keeps those two processes up for a whole run: start, question and answer, crash, timeout |
 | `local_copies.py` | Downloaded Drive files: which are complete, how many at a time, which may be deleted |
 | `word_times.py` | Start time of every word in a transcript; transcribing older recordings again to get them |
+| `drive.py` | Drive access, read only: sign-in, listing folders, downloads, comments on a document |
 | `drive_docs.py` | Text of the documents in a Drive folder: fetched once, again only when changed |
 | `project_docs.py` | Project documents: scripts, production plan, people, matching sessions to the plan, open points |
 | `editorial.py` | Script coverage and the check for a missing ending |

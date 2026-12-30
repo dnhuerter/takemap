@@ -76,16 +76,16 @@ class DiscoverTest(unittest.TestCase):
 class WalkTest(unittest.TestCase):
     def test_recordings_in_subfolders_keep_their_folder(self):
         try:
-            import check_new_recordings as c
+            import drive
         except ImportError:
             self.skipTest("Google API libraries not installed")
         tree = {"R": [{"id": "d", "name": "done", "mimeType": "application/vnd.google-apps.folder"},
                       {"id": "1", "name": "a.wav"}], "d": [{"id": "2", "name": "b.wav"}]}
-        with mock.patch.object(c, "list_files", lambda _s, fid: tree.get(fid, [])):
-            files = {f["name"]: f for f in c.walk(None, "R")}
+        with mock.patch.object(drive, "list_files", lambda _s, fid: tree.get(fid, [])):
+            files = {f["name"]: f for f in drive.walk(None, "R")}
         self.assertEqual(files["b.wav"]["folder"], "done/")
         self.assertNotIn("path", files["b.wav"])  # "path" means a local file to main()
-        self.assertEqual(c.walk(None, ""), [])  # no recordings folder set
+        self.assertEqual(drive.walk(None, ""), [])  # no recordings folder set
 
 
 class RecallRoutingTest(unittest.TestCase):
