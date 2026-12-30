@@ -96,21 +96,10 @@ def waveform(path):
     return peaks, quiet, muted([max(loud[i:i+5]) for i in range(0,len(loud),5)],quiet)
 
 
-def report_for(path, track):
-    folder = Path(track.get('episode_dir') or '/nonexistent')
-    for file in sorted(folder.glob('avmapper_report*.json')):
-        report = load(file)
-        if report.get('original')==str(path):
-            return report
-        if not report.get('original') and report.get('file')==Path(path).name:
-            return report
-    return {}
-
-
 def session_tracks(archive, path):
     """Every track of the same session with its report, and the session itself."""
     key = archive[path].get('session')
-    members = [(p,t,report_for(p,t)) for p,t in archive.items() if p==path or key and t.get('session')==key]
+    members = [(p,t,detection.report_for(p,t)) for p,t in archive.items() if p==path or key and t.get('session')==key]
     group = next((r['session'] for p,_,r in members if p==path and r.get('session')),{})
     return members, group
 
@@ -452,7 +441,7 @@ def detail(key, folders):
     if not path:
         return dict(id=key,error='This recording is only known by name.' if not cache else
                     'This recording is no longer in the index. Refresh the project.')
-    report = report_for(path,track) if cache else {}
+    report = detection.report_for(path,track) if cache else {}
     if not report:
         try:
             report = probe(path)
@@ -469,7 +458,11 @@ def detail(key, folders):
     code = editorial.episode(path,track.get('script'))
     title = episode_script(cache,archive,path,track) if cache else None
     text, title = script_text(cache,title,code) if segments and not interview else ('',title)
-    marks = on_script(segments,text) if text else [None]*len(segments)
+    also = detection.second_script(report)
+    second = script_text(cache,also)[0] if text and also else ''
+    marks = on_script(segments,text+'\n'+second) if text else [None]*len(segments)
+    if also and not second:  # what is not in the first script may be the second, whose text is not on this Mac
+        marks = [m or None for m in marks]
     match = report.get('script_fidelity')
     if match is None and text:
         match = detection.script_fidelity(segments,text)

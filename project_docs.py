@@ -619,7 +619,7 @@ def production_memory(index: dict, library: dict | None = None, archive: dict | 
             continue
         stem = Path(d["name"]).stem.lower()
         stems = {Path(c["name"]).stem.lower() for c in fam["copies"]} if fam else {stem}
-        takes = [a for a in archive.values() if Path(a.get("script") or "").stem.lower() in stems]
+        takes = [a for a in archive.values() if stems & {Path(a.get(k) or "").stem.lower() for k in ("script", "also")}]
         heard = {p for a in takes for p in a.get("people") or []}
         spoken = set(re.findall(r"[a-zäöüß]{4,}", " ".join(a.get("transcript") or "" for a in takes).lower()))
         expected = [v for v in setup["voices"] if v["share"] >= 0.05]

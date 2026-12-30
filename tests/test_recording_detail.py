@@ -229,6 +229,31 @@ def test_list_names_sessions_by_script_and_checks_only_what_was_recorded():
     assert rows[0]["status"] == "Documents only"  # nothing recorded yet, so no version to check
 
 
+def test_a_second_script_in_one_recording_is_named_and_listed(tmp_path):
+    import snapshot
+    cache, folder, line = tmp_path / ".cache", tmp_path / "edit", "{0} one {0} two {0} three {0} four {0} five {0} six"
+    for path in (cache / "transcripts", folder, tmp_path / "downloads"):
+        path.mkdir(parents=True)
+    said = [line.format("harbour"), line.format("light"), line.format("weather")]
+    names = ["Harbour – .gdoc", "Lighthouse.gdoc"]
+    for name, text in zip(names, said):
+        (tmp_path / "downloads" / (name + ".txt")).write_text(text)
+    report = folder / "avmapper_report.json"
+    report.write_text(json.dumps({"original": "/r/a.wav", "tips": [{"code": "second_script", "script": names[1]}]}))
+    segments = [{"start": n, "end": n + 1, "text": t} for n, t in enumerate(said)]
+    (cache / "transcripts" / "a.segments.json").write_text(json.dumps(segments))
+    (cache / "archive_index.json").write_text(json.dumps({"/r/a.wav": {
+        "session": "s", "script": names[0], "episode_dir": str(folder), "transcript": " ".join(said)}}))
+    row, = snapshot.saved(cache)["rows"]
+    assert (row["name"], row["documents"]) == ("Harbour + Lighthouse", names)
+    marks = lambda: [s[3] for s in recording.detail(snapshot.ident("/r/a.wav"), [str(cache)])["segments"]]  # noqa: E731
+    assert marks() == [True, True, False]  # only the rest leaves both scripts
+    (tmp_path / "downloads" / (names[1] + ".txt")).unlink()
+    assert marks() == [True, None, None]  # without its text nothing is called a departure
+    report.write_text("{")  # a broken report costs the second script, not the whole project
+    assert snapshot.saved(cache)["rows"][0]["name"] == "Harbour"
+
+
 def test_plans_name_the_episodes_they_date():
     import snapshot
     project = {"documents": [{"name": "Plan.csv", "kind": "plan"}], "plan": [{"date": "2026-11-10"}]}
