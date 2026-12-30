@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from http.client import HTTPException
 from pathlib import Path
 
 from google.oauth2 import service_account
@@ -27,12 +28,24 @@ SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]  # avmapper never ch
 RETRIES = 3  # Drive hiccups (timeout, 5xx, rate limit, network): the client retries with backoff
 
 
+class Connection(Http):
+    """The client retries lost connections, but not one that ends in the middle of an answer (IncompleteRead)."""
+
+    def request(self, *args, **kwargs):
+        try:
+            return super().request(*args, **kwargs)
+        except HTTPException as exc:
+            self.connections.clear()  # the broken one must not be used again
+            raise ConnectionResetError(repr(exc)) from exc
+
+
 def get_drive_service():
     if os.environ.get("AVMAPPER_SHARED_FOLDER_ID") and not local_copies.TEMPORARY:  # the avmapper Google account, view only
         import shares
-        return build("drive", "v3", credentials=shares.credentials())
-    creds = service_account.Credentials.from_service_account_file(str(KEY_FILE), scopes=SCOPES)
-    return build("drive", "v3", http=AuthorizedHttp(creds, http=Http(timeout=30)))  # a stalled connection is tried again soon
+        creds = shares.credentials()
+    else:
+        creds = service_account.Credentials.from_service_account_file(str(KEY_FILE), scopes=SCOPES)
+    return build("drive", "v3", http=AuthorizedHttp(creds, http=Connection(timeout=30)))  # a stalled connection is tried again soon
 
 
 def list_files(service, folder_id: str) -> list[dict]:
