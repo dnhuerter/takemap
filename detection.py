@@ -410,14 +410,15 @@ def add_second_scripts(archive: dict) -> bool:
 
 
 def add_shows(archive: dict) -> bool:
-    """Correct recordings indexed as an interview before hosts() could tell a show. True if anything changed."""
+    """Correct recordings indexed as an interview before hosts() and may_be_interview() decided. True if anything changed."""
     changed = False
     for path, track in archive.items():
-        if track.get("kind") != "interview" or not track.get("script") or not track.get("session"):
+        if track.get("kind") != "interview" or not track.get("session"):
             continue
         members = {p: t for p, t in archive.items() if t.get("session") == track["session"]}
         try:
-            reports = {track_key(r): r for p, t in members.items() if (r := report_for(p, t))}
+            reports = {track_key(r): dict(r, _source_folder=f"{Path(p).parent}/{t.get('folder') or ''}")
+                       for p, t in members.items() if (r := report_for(p, t))}
         except (OSError, ValueError) as exc:
             warn(f"interview or show stays open for {Path(path).name}, a report could not be read", exc)
             continue
@@ -426,6 +427,10 @@ def add_shows(archive: dict) -> bool:
             for t in members.values():
                 if t.get("kind") == "interview":
                     t["kind"], t["hosts"], changed = "podcast", n, True
+        elif len(reports) == len(members) > 1 and not may_be_interview(list(reports.values())):
+            for t in members.values():
+                if t.get("kind") == "interview":
+                    t["kind"], changed = "studio", True
     return changed
 
 
@@ -957,7 +962,8 @@ def group_sessions(reports: list[dict]) -> list[dict]:
         o = c[0]
         day = (o.get("recorded_at") or "")[:10]
         speech = [track_key(r) for r in c if r.get("content") == "speech"]
-        kind = "single" if len(c) == 1 else "multitrack" if len(speech) < 2 else "multitrack_podcast" if hosts(c) else "multitrack_interview"
+        kind = "single" if len(c) == 1 else "multitrack" if len(speech) < 2 else "multitrack_podcast" if hosts(c) \
+            else "multitrack_interview" if may_be_interview(c) else "multitrack"
         groups.append({
             "id": min(track_key(r) for r in c) if o.get("recording_id") else f"{day or 'no-date'}_{_track_base(o['file'])}",
             "kind": kind,
@@ -1172,6 +1178,13 @@ def hosts(reports: list[dict]) -> int:
     return sum(bool(r.get("script")) and "content" in confidence(r)[1] for r in speech)
 
 
+def may_be_interview(reports: list[dict]) -> bool:
+    """Several voices in a studio can be anything, so there an interview needs a sign: a name or folder, a script or the plan.
+    Recorders in the field and remote calls keep counting as one."""
+    return any(r.get("source_type") != "studio" or r.get("script") or (r.get("plan_match") or {}).get("kind") == "interview"
+               or re.search("|".join(SAYS_INTERVIEW), f"{r.get('_source_folder')}/{r['file']}", re.I) for r in reports)
+
+
 def timeline_kind(rep: dict) -> str:
     """Colour family on the timeline."""
     if rep.get("content") == "ambience":
@@ -1180,6 +1193,7 @@ def timeline_kind(rep: dict) -> str:
         return "memo"
     if (rep.get("session") or {}).get("kind") == "multitrack_podcast":
         return "podcast"
-    if rep.get("source_type") == "remote" or (rep.get("session") or {}).get("kind") == "multitrack_interview":
+    several, planned = (rep.get("session") or {}).get("kind"), (rep.get("plan_match") or {}).get("kind")
+    if rep.get("source_type") == "remote" or several == "multitrack_interview" or several == "multitrack" and planned == "interview":
         return "interview"
     return {"studio": "studio", "field_recorder": "field"}.get(rep.get("source_type"), "other")

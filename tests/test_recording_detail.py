@@ -81,6 +81,12 @@ def test_hosts_of_a_show_are_no_interview(tmp_path):
         file = folder / f"avmapper_report (Mic_{n}).json"
         file.write_text(json.dumps({**json.loads(file.read_text()), "reason": {"code": "file_name"}}))
     assert recording.detail(recording.ident(path), [str(tmp_path)])["about"] == ["Interview."]
+    for n in (1, 2, 3):  # no script at all and nothing else that says interview
+        file = folder / f"avmapper_report (Mic_{n}).json"
+        file.write_text(json.dumps({**json.loads(file.read_text()), "script": None, "source_type": "studio"}))
+        archive[f"/r/Mic_{n}.wav"]["script"] = None
+    (tmp_path / "archive_index.json").write_text(json.dumps(archive))
+    assert recording.detail(recording.ident(path), [str(tmp_path)])["about"] == ["Recording. Not assigned to an episode yet."]
 
 
 def test_script_line_names_what_is_missing():

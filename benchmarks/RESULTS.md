@@ -65,6 +65,8 @@
 | Plan from file name | Interview 2.2.26.wav → planned interview Noa & Kim | pass |
 | Podcast or interview | Two hosts read a script, a third mic listens → podcast, no interview | pass |
 | Podcast or interview | Two voices, script only by file name → still an interview | pass |
+| Podcast or interview | Two voices in a studio, no script, plan or name → left open | pass |
+| Podcast or interview | The same in a folder named Interviews → interview | pass |
 | Plan from file name | Interview Lio.wav → interview on 2026-02-09 | pass |
 | Plan from file name | Interview Kim.wav, no plan → script says Noa and Kim talk | pass |
 | Plan from file name | Interview Noa.wav (host of both) → asked in the mail, no guess | pass |
@@ -75,4 +77,4 @@
 | Device type and plan | Interview 2.2.26.wav from a voice_memo → Handy | pass |
 | Audio | skipped (ffmpeg, speech synthesizer or .venv-analysis missing) | skip |
 
-**71 / 71 passed**
+**73 / 73 passed**

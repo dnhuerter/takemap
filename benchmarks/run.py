@@ -212,7 +212,10 @@ def main() -> None:
     read = dict(script="Harbour Pt 2", reason={"code": "spoken", "sequences": 900})
     for case, mics, kind, n in (
             ("Two hosts read a script, a third mic listens → podcast, no interview", [mic(1, **read), mic(2, **read), mic(3)], "multitrack_podcast", 2),
-            ("Two voices, script only by file name → still an interview", [mic(1, script="Harbour"), mic(2, script="Harbour")], "multitrack_interview", 0)):
+            ("Two voices, script only by file name → still an interview", [mic(1, script="Harbour"), mic(2, script="Harbour")], "multitrack_interview", 0),
+            ("Two voices in a studio, no script, plan or name → left open", [mic(1), mic(2)], "multitrack", 0),
+            ("The same in a folder named Interviews → interview", [mic(1, _source_folder="Interviews"), mic(2, _source_folder="Interviews")],
+             "multitrack_interview", 0)):
         g = e.group_sessions(mics)[0]
         rows.append(("Podcast or interview", case, (g["kind"], g["hosts"]) == (kind, n)))
     rows.append(("Plan from file name", "Interview Lio.wav → interview on 2026-02-09",
