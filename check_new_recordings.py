@@ -29,6 +29,7 @@ import releases
 import search
 import sources
 import timeline
+import transcription
 import word_times
 import workers
 import workspace as workspace_scan
@@ -131,11 +132,6 @@ WHISPER_VENV_BIN = Path(
         "PODCAST_HELPER_WHISPER_BIN",
         default=str(BASE_DIR / ".venv-whisper/bin"),
     )
-)
-WHISPER_MODEL = _env_first(
-    "AVMAPPER_WHISPER_MODEL",
-    "PODCAST_HELPER_WHISPER_MODEL",
-    default="mlx-community/whisper-small-mlx",
 )
 
 TRANSCRIPTION_RUNS = 3  # after this many failed runs a recording is indexed without its text
@@ -300,8 +296,8 @@ def transcribe_with_segments(audio_path: Path, recording_id: str | None = None, 
         env["PATH"] = f"{WHISPER_VENV_BIN}:{env.get('PATH', '')}"
 
     try:
-        segments = workers.ask(WHISPER_VENV_PYTHON, "transcribe_audio.py", str(audio_path), WHISPER_MODEL, env=env)
-        if segments or not redo:  # no text must not replace an old one
+        segments = transcription.segments(WHISPER_VENV_PYTHON, audio_path, env)
+        if not redo or any(s["text"] for s in segments):  # no text must not replace an old one
             word_times.attach(segments)
             atomic_text(cache_file, json.dumps(segments, ensure_ascii=False, indent=2))
             return segments

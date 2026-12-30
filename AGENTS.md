@@ -9,7 +9,8 @@ Read this before changing code. Update it in the same pull request when a module
 | `check_new_recordings.py` | The nightly run: `scan()` calls the steps in order. Also still holds the transcript cache and feedback sync. **It must not grow.** |
 | `detection.py` | What a recording is: names and episode codes, device, source, time, content, quality, voices, sessions, script match by name or spoken text, whether a take reads a script and which passage, confidence |
 | `analyse_audio.py` | Audio models. Runs as a separate process in `.venv-analysis`; nothing imports it |
-| `transcribe_audio.py` | Whisper. Runs as a separate process in `.venv-whisper`; nothing imports it |
+| `transcription.py` | Which Whisper model this Mac uses, a smaller one if it fails |
+| `transcribe_audio.py` | Whisper, and the long pauses it does not get to hear. Runs as a separate process in `.venv-whisper`; only tests import it |
 | `workers.py` | Keeps those two processes up for a whole run: start, question and answer, crash, timeout |
 | `local_copies.py` | Downloaded Drive files: which are complete, how many at a time, which may be deleted |
 | `word_times.py` | Start time of every word in a transcript; transcribing older recordings again to get them |
