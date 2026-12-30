@@ -36,6 +36,8 @@ class TimelineTest(unittest.TestCase):
         page = timeline.html(ARCHIVE)
         self.assertIn("we talk about the harbour", page)
         self.assertNotIn("memo </script>", page)  # cannot break out of the script tag
+        self.assertNotIn("/*", page.split("</style>")[1])  # every placeholder is filled
+        self.assertIn("base64,AAEAAA", page)  # the typeface travels inside the page
 
     def test_png(self):
         try:
