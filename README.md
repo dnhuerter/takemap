@@ -6,7 +6,7 @@ Formerly avmapper. Settings (`AVMAPPER_...`), folders and background jobs keep t
 
 ![One recording in the Mac app: sound values and files on the left, waveform and parallel tracks in the middle, transcript with script match on the right](docs/mac-app.png)
 
-*The Mac app with made-up sample data.*
+*The Mac app with made-up sample data. Inside the app, takemap already goes by audiomap, its card on the start page.*
 
 ## The problem
 
