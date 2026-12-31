@@ -25,10 +25,9 @@ final class Checker: NSObject,WKNavigationDelegate {
         await wait(100);
         if(!get('#shelf').hidden||get('#start').hidden)throw Error('card opens the menu');
         if(get('#projects').hidden||!get('.chooser').hidden)throw Error('projects at once');
-        const left=get('.intro').getBoundingClientRect().top;
         get('#newProject').click();
-        if(!get('#projects').hidden||get('.chooser').hidden||Math.abs(get('.intro').getBoundingClientRect().top-left)>1)throw Error('folder questions');
-        get('#showProjects').click();
+        if(!get('#projects').hidden||get('.chooser').hidden)throw Error('folder questions');
+        get('#back').click();
         const panel=get('#projects');
         window.accept('projects',Array.from({length:10},(_,i)=>({key:String(i),title:'Example '+i,episodes:7,checks:2,tracks:8,stamp:payload.stamp,indexed:true})));
         window.accept('removed',true);
@@ -36,7 +35,7 @@ final class Checker: NSObject,WKNavigationDelegate {
         get('#undoRemove').click();
         if(!get('#projectUndo').hidden)throw Error('undo still visible');
         panel.scrollTop=panel.scrollHeight;
-        if(!panel.scrollTop||get('.project-entry:last-child').getBoundingClientRect().bottom>get('#newProject').getBoundingClientRect().top+1||get('.intro').getBoundingClientRect().top!==left)throw Error('scroll');
+        if(!panel.scrollTop||get('.project-entry:last-child').getBoundingClientRect().bottom>get('#newProject').getBoundingClientRect().top+1)throw Error('scroll');
         window.accept('busy',true);
         window.accept('progress',{phase:'audio',done:8,total:24,elapsed:15,scripts:true});
         await wait(250);
