@@ -23,15 +23,15 @@ class MailGraphicsTest(unittest.TestCase):
         self.assertEqual(timeline.distribution(archive)[1]["label"], "Voice memo")
         self.assertEqual(timeline.distribution({"a": {"duration_s": 0}}), [])
 
-    def test_mail_escapes_text_and_works_without_inline_images(self):
+    def test_mail_escapes_text_and_works_without_a_calendar(self):
         archive = {"a": dict(kind="field", duration_s=12)}
-        html = report_mail.mail_html("<example>", "A & B", timeline.status(archive), "", False, "de")
+        html = report_mail.mail_html("<example>", "A & B", timeline.status(archive), "", "", "de")
         for part in ("&lt;example&gt;", "A &amp; B"):
             self.assertIn(part, html)
         self.assertNotIn("cid:", html)
         self.assertNotIn("localhost", html)
 
-    def test_update_mail_inlines_the_timeline_and_hides_shared_paths(self):
+    def test_update_mail_shows_the_calendar_and_hides_shared_paths(self):
         report = dict(file="one.wav", content="speech", source_type="messenger", source_app="whatsapp",
                       duration_s=120, recorded_at="2026-03-01T10:00:00")
         item = dict(file=dict(id="file", name="one.wav"), original="one", report=report)
@@ -39,24 +39,14 @@ class MailGraphicsTest(unittest.TestCase):
                 mailer, EMAIL_SENDER="a@example.com", EMAIL_RECEIVER="b@example.com", EMAIL_PASSWORD="dummy",
                 SMTP_SERVER="example.com"), \
                 patch.multiple(scan, CACHE_DIR=Path(tmp), SHARED_FOLDER_ID="team"), \
-                patch.object(scan, "mail_graphics", return_value=b"one"), \
                 patch.object(mailer.smtplib, "SMTP_SSL") as smtp:
             scan.notify_new_recordings([item], {"one": report})
         mail = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
         self.assertIn("WhatsApp", mail.get_body(("plain",)).get_content())
         html = mail.get_body(("html",)).get_content()
         self.assertNotIn("localhost", html)
-        self.assertEqual({p["Content-ID"] for p in mail.walk() if p["Content-ID"]}, {"<timeline>"})
-        self.assertIn("cid:timeline", html)
+        self.assertIn(">Mar</b>", html)
+        self.assertIn("1 Mar 2026 · 1 recording · 00:02:00", html)
+        self.assertNotIn("cid:", html)
         self.assertNotIn("wirklich", html)
         self.assertNotIn("really", html)
-
-    def test_renderer_only_receives_required_fields_and_no_other_fields(self):
-        def fake_renderer(args, **kwargs):
-            data = Path(args[4]).read_text()
-            self.assertNotIn("private", data)
-            self.assertEqual(args[-1], "0")
-            Path(args[5]).write_bytes(b"png")
-        with patch.object(scan.subprocess, "run", side_effect=fake_renderer):
-            self.assertEqual(scan.mail_graphics({"private.wav": {"transcript": "private"}}, ["private.wav"]),
-                             b"png")

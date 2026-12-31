@@ -137,8 +137,7 @@ class IntegrationTest(unittest.TestCase):
                   "transcript": START} for f in ("a.wav", "b.wav")]
         archive = {"S1E9.wav": {"transcript": START, "duration_s": 100, "kind": "studio"}}
         scan.review_scripts([], archive, items)
-        with mock.patch.object(scan, "mail_graphics", return_value=None), \
-                mock.patch.object(scan.pages, "link", return_value=""):
+        with mock.patch.object(scan.pages, "link", return_value=""):
             scan.notify_new_recordings(items, archive)
             for part in self.sent.call_args.args[1::2]:
                 self.assertEqual(part.count("120 script words"), 1)

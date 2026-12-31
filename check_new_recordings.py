@@ -7,7 +7,6 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import unicodedata
 from datetime import date, datetime
 from pathlib import Path
@@ -34,13 +33,13 @@ import transcription
 import word_times
 import workers
 import workspace as workspace_scan
-from detection import (ANALYSIS_PYTHON, AUDIO_EXTENSIONS, FFMPEG, add_second_scripts, add_shows, chain_takes, confidence, describe, file_dates, follow_script, group_sessions,
+from detection import (AUDIO_EXTENSIONS, FFMPEG, add_second_scripts, add_shows, chain_takes, confidence, describe, file_dates, follow_script, group_sessions,
                        guess_person, learn, link_double_enders, local_time, multitrack_check, parse_name, remember, second_script, speakers, timeline_kind, tokenize_name,
                        track_key)
 from problems import announce_stop, notify_macos, warn
 from project_docs import (build_index, match_by_name, match_plan, missed_recordings, open_points, plan_check, plan_question,
                           production_memory, read_text, setup_check)
-from report_mail import (LANG, TEXT, display_name, drives_text, feedback_digest, feedback_mail, headline,
+from report_mail import (LANG, TEXT, calendar_card, display_name, drives_text, feedback_digest, feedback_mail, headline,
                          mail_html, marks, missed_text, script_part, session_text, status_text, stopped_text, story, subject,
                          unread_text, update_summary)
 from storage import atomic_text, index_lock, read_json
@@ -61,7 +60,6 @@ CACHE_DIR = Path(_env_first("AVMAPPER_CACHE_DIR", default=str(BASE_DIR / ".cache
 DRIVES_FILE = CACHE_DIR / "drives.json"  # drive memory: which external drive holds what, local only
 ARCHIVE_INDEX = CACHE_DIR / "archive_index.json"  # display name -> original, local only
 TIMELINE = CACHE_DIR / "timeline.html"  # open in a browser: all sessions, searchable
-os.environ.setdefault("AVMAPPER_MAIL_LANG", LANG)  # the timeline picture runs as its own process
 TIMELINE_PORT = int(_env_first("AVMAPPER_TIMELINE_PORT", default="8765"))
 # Project folder with plans, scripts and outlines: a Drive folder ID and/or a local folder
 PROJECT_FOLDER_ID = _env_first("AVMAPPER_PROJECT_FOLDER_ID")
@@ -533,25 +531,6 @@ def upload_dates(archive: dict, items: list[dict]) -> bool:
     return changed
 
 
-def mail_graphics(archive: dict, new: list[str]) -> bytes | None:
-    """Render a project-specific snapshot without transcripts, names or paths."""
-    fields = ("session", "recorded_at", "kind", "duration_s", "device", "source_app", "source", "outdoors")
-    fresh = set(new)
-    snapshot = {str(i): {k: track.get(k) for k in fields} for i, track in enumerate(archive.values())}
-    ids = [str(i) for i, key in enumerate(archive) if key in fresh]
-    with tempfile.TemporaryDirectory() as tmp:
-        index, image = Path(tmp) / "data.json", Path(tmp) / "timeline.png"
-        try:
-            index.write_text(json.dumps(snapshot), encoding="utf-8")
-            subprocess.run([str(ANALYSIS_PYTHON), "-I", str(BASE_DIR / "timeline.py"), "png", str(index), str(image), *ids],
-                           env={**os.environ, "AVMAPPER_MAIL_LANG": LANG},
-                           check=True, capture_output=True, timeout=120)
-            return image.read_bytes() if image.exists() else None
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            warn("no update graphics", exc)
-            return None
-
-
 def notify_new_recordings(processed: list[dict], archive: dict | None = None, project: dict | None = None,
                           checks: list[dict] | None = None, missing: int = 0, unread: int = 0) -> None:
     by_session: dict[str, list[dict]] = {}
@@ -591,16 +570,16 @@ def notify_new_recordings(processed: list[dict], archive: dict | None = None, pr
     url = "" if SHARED_FOLDER_ID or not mailer.EMAIL_PASSWORD else pages.link(TIMELINE, TIMELINE_PORT)  # on this Mac only, so never for customers
     body += f"\n{status_text(figures, project or {}, date.today())}\n"
     body += f"{url}\n\n{search.FOOTER}\n"
-    picture = mail_graphics(archive, [str(p["original"]) for p in processed])
+    card = calendar_card(archive, [str(p["original"]) for p in processed], LANG)
     title = headline(figures["sessions"], new)
     # the check list right under the headline: at most three questions, the rest waits silently in .cache/questions.json
     checklist = questions.checklist_text(checks or [], counts, archive, LANG)
     body = title + "\n\n" + (checklist + "\n\n――――――――――\n\n" if checklist else "") + body
     html_text = "\n\n――――――――――\n\n".join(parts) + "\n\n" + status_text(figures, project or {}, date.today(), archive=False)
-    html_body = mail_html(title, html_text, figures, url, bool(picture), lang=LANG,
+    html_body = mail_html(title, html_text, figures, url, card, lang=LANG,
                           extra=questions.checklist_html(checks or [], counts, archive, LANG),
                           summary=update_summary([n[0] for n in new], len(processed), LANG))
-    mailer.send_or_keep(CACHE_DIR, subject(shown), body, picture, html_body)
+    mailer.send_or_keep(CACHE_DIR, subject(shown), body, html_body=html_body)
 
 
 def notify_feedback_email(script: dict, entries: list[dict]) -> None:

@@ -2,8 +2,6 @@
 
 html(archive)  -> a self-contained page with full-text search (written to .cache/timeline.html, local only;
                   `python3 timeline.py` rebuilds it)
-png(archive, new, out) -> small picture for the update mail, the new session highlighted (needs matplotlib;
-                          runs in .venv-analysis: `python timeline.py png archive.json out.png [original ...]`)
 archive = .cache/archive_index.json: {original path: {display_name, recorded_at, duration_s, kind, outdoors, ...}}
 """
 from __future__ import annotations
@@ -12,7 +10,6 @@ import base64
 import json
 import math
 import os
-import sys
 from datetime import datetime
 
 
@@ -48,7 +45,7 @@ def status(archive: dict) -> dict:
 
 def html(archive: dict, plan=()) -> str:
     """plan: planned dates from releases.events(), drawn dashed ahead of the recorded sessions."""
-    from search import STOP, tags  # imported here: the png path runs isolated (-I) without the repo on sys.path
+    from search import STOP, tags  # imported here: the Mac app has no search.py
     ss = sessions(archive)
     for s in ss:
         for t in s["tracks"]:
@@ -63,7 +60,6 @@ def html(archive: dict, plan=()) -> str:
 
 # Pitch v3, pages 8–10. Order, labels and colours are used by timeline.distribution (Mac app).
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "macos/web/schibstedgrotesk.ttf")  # as in the app
-PAPER, INK, RED = "#F3F0E7", "#161614", "#BE2616"
 CATEGORIES = {
     "interview": ("#FF563B", "Interview", "Interview"),
     "podcast": ("#D9A441", "Podcast", "Podcast"),
@@ -99,96 +95,6 @@ def distribution(archive: dict, lang: str = "en") -> list[dict]:
     return [{"kind": k, "label": de if lang == "de" else en, "colour": colour,
              "seconds": sum(sum(files) for files in groups[k].values()), "devices": list(groups[k].values())}
             for k, (colour, de, en) in CATEGORIES.items() if k in groups]
-
-
-def minutes(seconds: float) -> str:
-    return "<1" if 0 < seconds < 60 else str(round(seconds / 60))
-
-
-def _canvas(width, height, background):
-    from matplotlib.figure import Figure
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    from matplotlib import font_manager, rcParams
-    font_manager.fontManager.addfont(FONT)
-    rcParams["font.family"] = "Schibsted Grotesk"
-    fig = Figure(figsize=(width / 72, height / 72), dpi=144, facecolor=background)
-    FigureCanvasAgg(fig)
-    ax = fig.add_axes([0, 0, 1, 1], xlim=(0, width), ylim=(height, 0))
-    ax.set_axis_off()
-    return fig, ax
-
-
-def _strand(ax, start, axis, end, y, colour, width):
-    """Layered strokes adapted from the pitch's views.py, using a fixed seed per stroke."""
-    import random
-    from matplotlib.collections import LineCollection
-    rng = random.Random(int(start * 10 + axis + y * 37))
-    bend = min(97, (end - start) * .64)
-    paths, widths, alphas = [], [], []
-    drift = rng.uniform(-1.9, .45)
-    for i in range(14):
-        d = width * ([-.45, -.28, 0, .24, .46][i] if i < 5 else rng.uniform(-.56, .56))
-        points = []
-        for j in range(41):
-            t = j / 40
-            v = t * t * (3 - 2 * t)
-            points.append((start + (.5 * t + .5 * v) * bend + d * v * .62,
-                           axis + (y - axis) * v + d * (.18 + .82 * v) + rng.uniform(-.3, .3)))
-        for j in range(1, 31):
-            t = j / 30
-            points.append((start + bend + (end - start - bend) * t + d * .62,
-                           y + d + math.sin(t * 5) * width * .05 + drift * t + rng.uniform(-.26, .26)))
-        paths.append(points)
-        widths.append(width * (.18 if i in (0, 4) else .35) if i < 5 else .6)
-        alphas.append(.93 if i < 5 else rng.uniform(.26, .65))
-    ax.add_collection(LineCollection(paths, colors=colour, linewidths=widths, alpha=alphas,
-                                     capstyle="round", joinstyle="round"))
-
-
-def png(archive: dict, new, out: str, lang: str = "en", days: int = 3) -> None:
-    """Compact update timeline. Indoor sessions rise, outdoor sessions fall."""
-    today = datetime.now().date().isoformat()
-    grouped = {}
-    for s in sessions(archive, set(new)):
-        if s["at"] or s["new"]:
-            grouped.setdefault((s["at"] or today)[:10], []).append(s)
-    if not grouped:
-        return
-    # Prefer new recording days, even for an import from a much older card.
-    recent = sorted(grouped, key=lambda d: (any(s["new"] for s in grouped[d]), d))
-    dates = sorted(recent[-max(1, days):])
-    fig, ax = _canvas(660, 316, PAPER)
-    step, axis = 648 / len(dates), 176
-    ax.plot([4, 656], [axis, axis], color=INK, lw=1.8, zorder=0)
-    for i, day in enumerate(dates):
-        left = 4 + i * step
-        ax.plot([left, left], [6, 310], color="#C3BFB5", lw=1.4, zorder=0)
-        ax.text(left + 10, 30, day[8:10] + "." + day[5:7] + ".", color="#625F58", fontsize=19)
-        parts = grouped[day]
-        fresh = [s for s in parts if s["new"]]
-        if fresh:
-            amount = minutes(sum(s["duration_s"] for s in fresh))
-            tag = "Neu" if lang == "de" else "New"
-            if amount != "0":
-                tag += f" · {amount} Min." if lang == "de" else f" · {amount} min"
-            ax.text(left + step - 8, 56, tag, color=RED, ha="right",
-                    fontsize=min(20, (step - 14) / (.6 * len(tag))))
-        for outdoor in (False, True):
-            side = [s for s in parts if s["outdoors"] == outdoor]
-            for j, s in enumerate(side):
-                n = len(side)
-                x = left + 18 + j * (step - 36) / n
-                end = left + 18 + (j + 1) * (step - 36) / n
-                depth = (106 if outdoor else 94) * (j + 1) / n
-                tracks = len(s["tracks"])
-                gap = min(14, depth * .65 / max(1, tracks - 1), 68 / (n * tracks))
-                colour = RED if s["new"] else "#96948B"
-                for k in range(tracks):
-                    y = axis + (depth - k * gap) * (1 if outdoor else -1)
-                    _strand(ax, x, axis, end, y, colour, min(9, gap * .67))
-                if s["new"]:
-                    ax.plot([x], [axis], "o", ms=13, color=RED, zorder=4)
-    fig.savefig(out, format="png")
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -294,12 +200,7 @@ if(LATEST)$('map').parentNode.scrollLeft=left(LATEST.at.slice(0,10))+DW*1.5-$('m
 }</script></body></html>
 """
 
-if __name__ == "__main__" and sys.argv[1:2] == ["png"]:
-    lang = os.environ.get("AVMAPPER_MAIL_LANG", "en")
-    with open(sys.argv[2], encoding="utf-8") as f:
-        archive = json.load(f)
-    png(archive, sys.argv[4:], sys.argv[3], lang=lang)
-elif __name__ == "__main__":  # rebuild the page from the local archive index
+if __name__ == "__main__":  # rebuild the page from the local archive index
     cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
     with open(os.path.join(cache, "archive_index.json"), encoding="utf-8") as f:
         import releases
