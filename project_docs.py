@@ -349,9 +349,23 @@ def script_families(scripts: list[dict], texts: dict[str, str], threshold: float
             for f in families if len(f["copies"]) > 1]
 
 
+def script_title(text: str) -> str:
+    """The episode title a script gives itself at its top ("Titel: The Last Ferry"), "" if it has none or still weighs several.
+    "Vorschläge Titel:" and "Arbeitstitel:" are not decided yet."""
+    # shortcut: an empty "Titel:" right above a section heading would take that heading, tell them apart if a script does that
+    m = re.search(r"^(?:(?:episoden|folgen)-?)?titel:|^(?:episode )?title:", head := "\n".join(
+        line.strip("\ufeff \t") for line in text.splitlines()[:30]), re.I | re.M)
+    if not m:
+        return ""
+    line = next((s for s in head[m.end():].split("\n")[:2] if s.strip()), "")
+    title = re.sub(r"\[[a-z]{1,2}\]|\s+", " ", line).strip(" \"“”„«»")  # [a] is the mark of a comment in a Google document
+    several = re.search(r"/|\|", title) or title.count(",") > 1
+    return "" if several or title.endswith(":") or re.fullmatch(r"(?:x+|tb[acd]|\W*)\W*", title, re.I) else title
+
+
 def build_index(docs: list[tuple[str, str]]) -> dict:
     """docs = [(name, text)], name may carry the folder path. Returns
-    {"documents": [{name, kind, roles, places, setup?, owner?}], "plan": [entries], "setup": project setup or None,
+    {"documents": [{name, kind, roles, places, title?, setup?, owner?}], "plan": [entries], "setup": project setup or None,
      "homes": {name: place}, "folders": {path: {person, kind}}, "families": [script copies]}."""
     index = {"documents": [], "plan": [], "homes": {}}
     for name, text in docs:
@@ -360,7 +374,7 @@ def build_index(docs: list[tuple[str, str]]) -> dict:
         if kind == "plan":
             index["plan"] += [dict(e, document=name) for e in parse_plan(text) or parse_freetext(text)]
         if kind == "script":
-            doc["setup"] = script_setup(name, text)
+            doc["title"], doc["setup"] = script_title(text), script_setup(name, text)
             index["homes"] = homes(text) | index["homes"]  # earlier documents win
         index["documents"].append(doc)
     docs_ = index["documents"]

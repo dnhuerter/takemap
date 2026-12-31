@@ -18,6 +18,7 @@ await page.evaluate(()=>{
  sample.timeline.forEach((t,i)=>{t.id=String(i).padStart(16,'0')});
  sample.rows[5].note='Another version continues here. Check whether a second part is planned.';
  sample.rows[5].links={'A longer version of the script with additional paragraphs and a sign-off.txt':'SampleScript123'};
+ sample.rows[5].file="Second attempt Pt 2 + Second attempt Pt 1";
  sample.rows[5].script='A longer version of the script with additional paragraphs and a sign-off.txt';
  const catalog={key:'1',title:sample.title,episodes:7,checks:2,tracks:8,stamp:sample.stamp,indexed:true};
  const titles=['Sound Atlas','Daybreak','At the harbour','Listening Room','Frequency','Deep Water','East & West','Night Shift'];
