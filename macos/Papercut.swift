@@ -6,10 +6,12 @@ struct PapercutProjects {
 
     /// Papercut keeps its data in the folder it was built from, which its Info.plist names.
     init(app: URL) throws {
-        guard let home = Bundle(url:app)?.object(forInfoDictionaryKey:"PapercutFolder") as? String else { folders = []; return }
-        let file = URL(fileURLWithPath:home).appendingPathComponent("data/state.json")
-        guard FileManager.default.fileExists(atPath:file.path) else { folders = []; return }  // never used so far
-        try self.init(state:Data(contentsOf:file))
+        var state = Data("{}".utf8)  // Papercut was never used so far
+        if let home = Bundle(url:app)?.object(forInfoDictionaryKey:"PapercutFolder") as? String {
+            let file = URL(fileURLWithPath:home).appendingPathComponent("data/state.json")
+            if FileManager.default.fileExists(atPath:file.path) { state = try Data(contentsOf:file) }
+        }
+        try self.init(state:state)
     }
 
     init(state: Data) throws {
