@@ -29,6 +29,7 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     var view: WKWebView!
     let prefs = UserDefaults.standard
     let projects = ProjectList()
+    var papercut: PapercutProjects?
     var locations = [String:String]()
     let snapshots=ProjectSnapshots()
     var jobs=[[String]:Process]()
