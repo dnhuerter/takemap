@@ -20,6 +20,7 @@ import drive
 import drive_docs
 import editorial
 import local_copies
+import lineup
 import mailer
 import pages
 import projectmap
@@ -32,8 +33,8 @@ import transcription
 import word_times
 import workers
 import workspace as workspace_scan
-from detection import (AUDIO_EXTENSIONS, FFMPEG, add_second_scripts, add_shows, chain_takes, confidence, describe, follow_script, group_sessions,
-                       guess_person, learn, link_double_enders, multitrack_check, parse_name, remember, second_script, speakers, timeline_kind, tokenize_name,
+from detection import (AUDIO_EXTENSIONS, FFMPEG, add_second_scripts, add_shows, chain_takes, confidence, describe, file_dates, follow_script, group_sessions,
+                       guess_person, learn, link_double_enders, local_time, multitrack_check, parse_name, remember, second_script, speakers, timeline_kind, tokenize_name,
                        track_key)
 from problems import announce_stop, notify_macos, warn
 from project_docs import (build_index, match_by_name, match_plan, missed_recordings, open_points, plan_check, plan_question,
@@ -517,11 +518,6 @@ def load_project_index(service, script_texts: list | None = None, scripts: list 
     return index
 
 
-def local_time(created: str) -> str:
-    """Drive's createdTime (UTC, "…Z") as local time in the archive's format."""
-    return datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%dT%H:%M:%S")
-
-
 def upload_dates(archive: dict, items: list[dict]) -> bool:
     """Archive entries without a recording date get their upload date (Drive id from the link, or the local path).
     True if anything changed."""
@@ -844,8 +840,7 @@ def process_new(service, new_items: list[dict], scripts: list[dict], seen_ids: s
             continue
         report["recording_id"] = key
         report["_source_folder"] = str(local_audio.parent) if item.get("path") else item.get("parent_id") or item.get("folder", "")
-        if not report.get("recorded_at") and item.get("createdTime"):  # no date in the file or its name: the upload day
-            report["recorded_at"], report["time_source"] = local_time(item["createdTime"]), "upload"
+        file_dates(report, item)
         matched_script = report.pop("_script")
         local_script = script_text = None
 
@@ -918,6 +913,7 @@ def assign_sessions(service, processed: list[dict], project: dict, plan: list[di
     for p in processed:
         p["report"]["speakers"] = speakers(p["report"], library)
     link_double_enders([p["report"] for p in processed])
+    lineup.link([p["report"] for p in processed], archive)
     sessions = chain_takes(group_sessions([p["report"] for p in processed]), [p["report"] for p in processed])
     # the editor's DAW: the newest project file on this Mac, else the installed app
     daw_name = DAW or daw.detect([SCHNITT_DIR, Path(PROJECT_DIR) if PROJECT_DIR else None,
@@ -1055,6 +1051,7 @@ def write_index(processed: list[dict], sessions: list[dict], archive: dict, plan
                                   # no script and no plan person: a dashed strand on the timeline
                                   "unassigned": not rep.get("script") and not named,
                                   "story": story(rep, TEXT[LANG])}
+    lineup.join([p["report"] for p in processed], archive)
     # rough cut: every track of a session in place, in the editor's DAW, plus an AAF to share
     by_track = {track_key(p["report"]): p for p in processed}
     for g in sessions:

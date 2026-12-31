@@ -15,8 +15,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "macos" / "core")]
+import numpy as np  # noqa: E402
+
+import analyse_audio  # noqa: E402
 import detection as e  # noqa: E402
 import editorial  # noqa: E402
+import lineup  # noqa: E402
 import project_docs as pd  # noqa: E402
 import project_groups  # noqa: E402
 import sources  # noqa: E402
@@ -167,6 +171,17 @@ def main() -> None:
             mics.append({"file": wav.name, "duration_s": 60.0, "recorded_at": e.recorded_at(wav.name, {"tags": e.bext(wav)})[0]})
     rows.append(("Microphones from Logic", "2 takes with 2 microphones → 2 sessions, a copy stays out",
                  [g["files"] for g in e.group_sessions(mics)] == [[m["file"] for m in part] for part in (mics[:2], mics[2:4], mics[4:])]))
+    # Two hosts, each only on their own microphone: one is quiet where the other speaks
+    talk = np.random.default_rng(1)
+    host_a = np.repeat(talk.random(700) > 0.5, talk.integers(10, 90, 700)).astype(float)
+    noise = lambda n: talk.normal(0, 0.6, n)  # noqa: E731
+    host_b = 1 - host_a[3470:18000]
+    other = np.repeat(talk.random(700) > 0.5, talk.integers(10, 90, 700)).astype(float)[:14000]
+    host_a += noise(len(host_a))
+    found = analyse_audio.turns(host_b + noise(len(host_b)), host_a)
+    rows.append(("Two hosts without a clock", "they take turns speaking → placed 347 s in", lineup._proven(found) and abs(found["offset_s"] - 347) <= 1))
+    rows.append(("Two hosts without a clock", "a talk from another day → not joined",
+                 not lineup._proven(analyse_audio.turns(other + noise(len(other)), host_a))))
     # Project documents: made-up plan, script and outline in benchmarks/fixtures
     fix = Path(__file__).parent / "fixtures"
     idx = pd.build_index([(p.name, pd.read_text(p)) for p in sorted(fix.iterdir())])

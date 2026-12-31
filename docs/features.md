@@ -36,6 +36,7 @@ The short version is in the [README](../README.md). This page lists every capabi
 - **Measures script fidelity** for host and narration takes: how closely the transcript follows the script. Interviews get no script check, because they are not read from a script. Neither do shows, whose hosts talk around it.
 - **Groups sessions and multitracks**: same device, same day, same length and same start time or file name stem. Two mono speech tracks become a multitrack interview, or a podcast with its number of hosts if the script is read aloud on them. In a studio an interview needs a sign, such as its name, folder, script or plan, else it stays a plain recording; a parallel stereo track without speech is flagged as ambience.
 - **One take, one folder, across devices:** a second recorder, the camera's reference sound or the guest's local double-ender that ran at the same time joins the same session (aligned double-ender, or both clocks overlapping for at least half of the shorter track; messenger notes never join). All tracks of the session land in one session folder and one rough cut in your DAW, as links named by display name, never as copies. takemap lines them up under the longest track by sound (`analyse_audio.py --align`, offset and clock drift per hour), with the longest sound recorder as the reference even if a camera ran longer, falls back to the devices' clocks and says so, and the bleed check uses those offsets. The mail tells you where each track goes ("camera +600.00 s, by the clocks only").
+- **A second host without a clock:** an export from a home studio often carries neither date nor time. The day it was saved only tells takemap which recordings to compare. The sound decides: two people in one talk take turns, so one track is quiet where the other speaks. Three passages are checked on their own and at least two must find the same place, or the track stays by itself. It works on speech from 10 minutes on, also when the other tracks were indexed on an earlier day, and places the track to about a second, which the mail and the app say. The file date alone never joins recordings.
 - **Detects ambience and Foley** (no speech) and tags sounds with PANNs (AudioSet classes).
 - **Estimates room and reverb**: place from PANNs environment classes, reverb from Brouhaha's C50. A weighted hint, not a fact.
 - **Scores quality per track from 1 to 5, shown as a traffic light** over speech passages only: Brouhaha SNR, noise floor measured in the pauses (ffmpeg), level spread, reverb, DNSMOS. Studio recordings get stricter limits (noise floor ≤ -60 dBFS, otherwise -50; C50 ≥ 15 dB). All limits are configurable.
@@ -89,7 +90,7 @@ During the alpha takemap runs on the operator's Mac with one Google account for 
 
 Claims need proof. `benchmarks/run.py` generates labeled test audio with no real content (synthetic speech, noise, reverb, a multitrack session) and uses made-up project documents in `benchmarks/fixtures`, runs takemap on them and checks the results. It writes [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md).
 
-| Area | Cases | Result (2026-12-25) |
+| Area | Cases | Result (2026-12-31) |
 |---|---|---|
 | Script matching by file name | 6 | 6 pass |
 | Source type and date from file names | 5 | 5 pass |
@@ -107,11 +108,12 @@ Claims need proof. `benchmarks/run.py` generates labeled test audio with no real
 | Confidence stages A–D | 4 | 4 pass |
 | Plan and script from the file name, ambiguity asked in the mail | 4 | 4 pass |
 | Voice register and place from sounds | 2 | 2 pass |
+| Two hosts take turns on separate tracks, found without a clock | 2 | 2 pass |
 | Script versions | 2 | 2 pass |
 | Script passages: misheard, left out, off script | 3 | 3 pass |
 | Project list: folder names, recordings first | 5 | 5 pass |
 | Device type and plan | 3 | 3 pass |
-| **Total** | **75** | **68 pass here; the 7 audio cases need `.venv-analysis` and last passed on 2026-12-12** |
+| **Total** | **77** | **70 pass here; the 7 audio cases need `.venv-analysis` and last passed on 2026-12-12** |
 
 The first run found two real bugs (voice memo counters matched episode numbers, and a synthetic echo was not flagged as reverb), which are fixed. PANNs sound tags are not covered yet because the model download was blocked in the test environment. Synthetic audio is a start; the next step is a small labeled set of real recordings, kept outside the repo.
 

@@ -2,6 +2,7 @@
 
 Usage: python analyse_audio.py <audio file> [ffmpeg path]  → one JSON line on stdout.
        python analyse_audio.py --align <remote> <local> [ffmpeg path]  → offset and drift as one JSON line.
+       python analyse_audio.py --turns <track> <other track> [ffmpeg path]  → where two people take turns speaking.
 A run asks through workers.py, which keeps this process up: models load on first use and stay in memory.
 Each model is optional: if it is missing or fails, only its field is missing.
 - PANNs (AudioSet sound events), model from zenodo
@@ -259,6 +260,53 @@ def align(remote: str, local: str, chunk_s: float = 300) -> dict:
     return out
 
 
+@functools.lru_cache(maxsize=32)  # one track is compared with several others
+def _loudness(source: str, ffmpeg: str):
+    """envelope() in steps of 0.1 s: enough to see who is speaking."""
+    wav = _wav(source, ffmpeg)
+    try:
+        env = envelope(wav)
+    finally:
+        Path(wav).unlink(missing_ok=True)
+    return env[:len(env) // 10 * 10].reshape(-1, 10).mean(axis=1)
+
+
+def _all_lags(x, y, least: int):
+    """Correlation of x[t] with y[t + s] for every shift s from 1 - len(x) on, 0 where fewer than `least` steps overlap."""
+    import numpy as np
+    n = 1 << (len(x) + len(y)).bit_length()
+    fx, fx2, f1x = (np.conj(np.fft.rfft(v, n)) for v in (x, x * x, np.ones(len(x))))
+    fy, fy2, f1y = (np.fft.rfft(v, n) for v in (y, y * y, np.ones(len(y))))
+    total = lambda f: np.roll(np.fft.irfft(f, n), len(x) - 1)[:len(x) + len(y) - 1]  # noqa: E731
+    count = np.maximum(np.round(total(f1x * f1y)), 1)
+    sx, sy = total(fx * f1y), total(f1x * fy)
+    spread = (total(fx2 * f1y) - sx * sx / count) * (total(f1x * fy2) - sy * sy / count)
+    c = (total(fx * fy) - sx * sy / count) / np.sqrt(np.maximum(spread, 1e-6))
+    return np.where((count >= least) & (spread > 1e-3), c, 0)
+
+
+def turns(x, y, chunk_s: float = 300) -> dict:
+    """Two people of one talk on separate microphones that do not hear each other: where one speaks, the other is quiet.
+    So the loudness curves (0.1 s steps) match best where their correlation is most negative: x[t] belongs to y[t + offset_s].
+    next = the best correlation more than 30 s away, agree = how many of three passages find the same place on their own."""
+    import numpy as np
+    n = int(chunk_s * 10)
+    if min(len(x), len(y)) < 2 * n:  # three passages of a short track would be the same one
+        return {}
+    x, y = x.astype("float64"), y.astype("float64")
+    c = _all_lags(x, y, min(len(x), len(y)) // 2)
+    at = int(np.argmin(c))
+    lag, best = at - (len(x) - 1), float(c[at])
+    c[max(0, at - 300):at + 301] = 0
+    start, end = max(0, -lag), min(len(x), len(y) - lag)  # where both ran
+    agree = 0
+    for share in (0.25, 0.5, 0.75):
+        a = min(int(start + share * (end - start)), end - n)
+        found = int(np.argmin(_all_lags(x[a:a + n], y, n))) - (n - 1) - a
+        agree += abs(found - lag) <= 20
+    return {"offset_s": round(lag / 10, 1), "match": round(best, 2), "next": round(float(c.min()), 2), "agree": agree}
+
+
 def main(source: str, ffmpeg: str = "ffmpeg") -> dict:
     wav = _wav(source, ffmpeg)
     try:
@@ -288,6 +336,9 @@ def _analyse(audio_path: str, result: dict) -> dict:
 
 def answer(*args: str) -> dict:
     """One question from workers.py or the command line, see usage above."""
+    if args[0] == "--turns":  # x = the second track, so offset_s means the same as for --align
+        ff = args[3] if len(args) > 3 else "ffmpeg"
+        return turns(_loudness(args[2], ff), _loudness(args[1], ff))
     if args[0] != "--align":
         return main(*args[:2])
     ff = args[3] if len(args) > 3 else "ffmpeg"

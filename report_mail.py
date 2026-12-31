@@ -34,7 +34,7 @@ TEXT = {
         "ambience": "Probably ambience without speech{dev}{date}", "audible": ", audible: {sounds}.",
         "session": "Part of {kind}, together with {others}", "session_ambience": "; ambience track: {files}.",
         "interview": "a multitrack interview", "podcast": "a multitrack podcast recording", "multitrack": "a multitrack session",
-        "synced": "Lined up across devices: {items}.", "by_clock": " (by the clocks only)", "drift": ", drift {d} ms/h",
+        "synced": "Lined up across devices: {items}.", "by_clock": " (by the clocks only)", "by_turns": " (by who speaks when, to about a second)", "drift": ", drift {d} ms/h",
         "quality": "Quality {word}", "sounds_like": "Sounds", "like": " like {place}",
         "cut_off": "May end mid-sentence.", "complete": "The last sentence sounds complete.",
         "script_part": "part {n} of the script for {episode}", "passage": "It covers the script {a} {b}.",
@@ -111,6 +111,7 @@ TEXT = {
             "level_spread": "voice level varies a lot: keep a constant distance to the mic, clip gain or leveler in the edit",
             "missing_tracks": "the interview was planned with {planned} tracks, only {found} arrived",
             "mobile_long": "phone/messenger audio, {minutes} min long: fine for short inserts, not for long stretches on air",
+            "joined": "belongs to {file}: the two take turns speaking. Lined up to about a second, the existing rough cut stays as it is",
             "second_script": "a second script is read in this recording: {script}",
             "unclosed": "the file was never closed properly and holds {seconds} s. Check that nothing is missing",
             "remote": "remote interview: check the guest's mic",
@@ -156,7 +157,7 @@ TEXT = {
         "ambience": "Vermutlich eine Atmo ohne Sprache{dev}{date}", "audible": ", zu hören: {sounds}.",
         "session": "Teil {kind}, zusammen mit {others}", "session_ambience": "; Atmo-Spur: {files}.",
         "interview": "eines mehrspurigen Interviews", "podcast": "einer mehrspurigen Podcast-Aufnahme", "multitrack": "einer Mehrspur-Session",
-        "synced": "Geräteübergreifend angelegt: {items}.", "by_clock": " (nur nach Uhrzeit)", "drift": ", Drift {d} ms/h",
+        "synced": "Geräteübergreifend angelegt: {items}.", "by_clock": " (nur nach Uhrzeit)", "by_turns": " (danach, wer wann spricht, auf etwa eine Sekunde)", "drift": ", Drift {d} ms/h",
         "quality": "Qualität {word}", "sounds_like": "Klingt", "like": " nach {place}",
         "cut_off": "Endet möglicherweise mitten im Satz.", "complete": "Der letzte Satz klingt vollständig.",
         "script_part": "Teil {n} des Skripts zu {episode}", "passage": "Eingesprochen ist das Skript {a} {b}.",
@@ -232,6 +233,7 @@ TEXT = {
             "level_spread": "Stimme schwankt stark im Pegel: Abstand zum Mikro konstant halten, im Schnitt Clip-Gain/Leveler",
             "missing_tracks": "Interview war mit {planned} Spuren geplant, nur {found} ist da",
             "mobile_long": "Handy-/Messenger-Audio, {minutes} Min. lang: gut für kurze Einspieler, nicht für lange Strecken sendefähig",
+            "joined": "gehört zu {file}: Beide sprechen abwechselnd. Auf etwa eine Sekunde angelegt, der vorhandene Rohschnitt bleibt unverändert",
             "second_script": "in dieser Aufnahme wird noch ein zweites Skript gelesen: {script}",
             "unclosed": "die Datei wurde nie sauber abgeschlossen und enthält {seconds} s. Bitte prüfen, ob etwas fehlt",
             "remote": "Remote-Interview: Mikro des Gastes prüfen",
@@ -692,7 +694,7 @@ def session_text(reps: list[dict], ws: dict, links: list[str], lang: str = LANG,
     filenames = {track_key(r): r["file"] for r in reps}
     lab = lambda f: f"“{shown[f]}”" if f in shown else _track(filenames.get(f, f))  # noqa: E731
     sync = [f"{lab(f)} {s['offset_s']:+.2f} s" + (t["drift"].format(d=s["drift_ms_per_h"]) if s.get("drift_ms_per_h") else "")
-            + (t["by_clock"] if s["by"] == "clock" else "") for f, s in (g.get("sync") or {}).items() if s["by"] not in ("reference", "device")]
+            + t.get(f"by_{s['by']}", "") for f, s in (g.get("sync") or {}).items() if s["by"] not in ("reference", "device")]
     sync_line = t["synced"].format(items="; ".join(sync)) if sync else ""
     if g.get("kind") not in ("multitrack_interview", "multitrack_podcast") and plan.get("kind") != "interview":
         return "\n\n".join([mail_text(r, ws, link, lang) for r, link in zip(reps, links)] + ([sync_line] if sync_line else []))

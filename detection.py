@@ -198,6 +198,19 @@ def recorded_at(name: str, info: dict) -> tuple[str | None, str]:
     return None, "unknown"
 
 
+def local_time(created: str) -> str:
+    """Drive's createdTime (UTC, "…Z") as local time in the archive's format."""
+    return datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def file_dates(report: dict, item: dict) -> None:
+    """No date in the file or its name: the upload day. saved_at is only a hint for lineup.py, it changes with every export."""
+    if not report.get("recorded_at") and item.get("createdTime"):
+        report["recorded_at"], report["time_source"] = local_time(item["createdTime"]), "upload"
+    if item.get("modifiedTime"):
+        report["saved_at"] = local_time(item["modifiedTime"])
+
+
 # (app, source type, file name pattern); first match wins
 APP_PATTERNS = [
     ("whatsapp", "messenger", r"^(ptt|aud)-\d{8}-wa\d+|^whatsapp (audio|ptt)"),
@@ -391,11 +404,15 @@ def second_script(rep: dict) -> str | None:
 
 def report_for(path: str | Path, track: dict) -> dict:
     """The saved report of an indexed recording, empty if there is none."""
+    return report_file(path, track)[1]
+
+
+def report_file(path: str | Path, track: dict) -> tuple[Path | None, dict]:
     for file in sorted(Path(track.get("episode_dir") or "/nonexistent").glob("avmapper_report*.json")):
         report = json.loads(file.read_text(encoding="utf-8"))
         if report.get("original") == str(path) or not report.get("original") and report.get("file") == Path(path).name:
-            return report
-    return {}
+            return file, report
+    return None, {}
 
 
 def add_second_scripts(archive: dict) -> bool:
@@ -899,7 +916,7 @@ OVERLAP_MIN = 0.5  # two devices ran at the same time for at least this share of
 
 def _span(r: dict) -> tuple[float, float] | None:
     """Start and end in seconds; only with a full timestamp (never the file system date, see recorded_at)."""
-    if len(r.get("recorded_at") or "") <= 10 or not r.get("duration_s"):
+    if len(r.get("recorded_at") or "") <= 10 or not r.get("duration_s") or r.get("time_source") == "upload":
         return None
     try:
         start = datetime.fromisoformat(r["recorded_at"]).timestamp()
@@ -909,6 +926,8 @@ def _span(r: dict) -> tuple[float, float] | None:
 
 
 def _double_ender(report: dict, other: dict) -> dict | None:
+    if placed := (other.get("_placed") or {}).get(track_key(report)):  # by lineup.link
+        return placed
     return next((t for t in report.get("tips") or [] if t.get("code") == "double_ender"
                  and t.get("track_id", t.get("file")) == track_key(other)), None)
 
@@ -969,11 +988,11 @@ def group_sessions(reports: list[dict]) -> list[dict]:
     or another device (second recorder, camera, double-ender) running at the same time."""
     clusters: list[list[dict]] = []
     copies = [r for r in reports if _is_copy(r, reports)]
-    for r in reports:
+    for r in sorted(reports, key=lambda r: "_placed" in r):  # first the tracks that others were placed on
         if r in copies:
             continue
         for c in clusters:
-            if _same_device_take(r, c[0]) or any(_device(r) != _device(x) and _same_take(r, x) for x in c):
+            if _same_device_take(r, c[0]) or any((_device(r) != _device(x) or _double_ender(x, r)) and _same_take(r, x) for x in c):
                 c.append(r)
                 break
         else:
@@ -995,7 +1014,7 @@ def group_sessions(reports: list[dict]) -> list[dict]:
             "sessions_same_day_device": sum(
                 1 for k in clusters if day and (k[0].get("recorded_at") or "")[:10] == day and _device(k[0]) == _device(o)),
         })
-        if len({_device(r) for r in c}) > 1:
+        if len({_device(r) for r in c}) > 1 or any("_placed" in r for r in c):
             groups[-1]["sync"] = sync_session(c)
     return groups
 
@@ -1004,19 +1023,20 @@ def sync_session(tracks: list[dict]) -> dict:
     """Where each track sits under the longest one: offset and clock drift, by sound (analyse_audio.py --align)
     where it can, else by the devices' clocks. Same device as the reference = same clock, offset 0.
     A camera only helps to line up: if there is a sound recorder, its longest track is the reference in the end."""
-    ref = max(tracks, key=lambda r: r.get("duration_s") or 0)
+    ref = max(tracks, key=lambda r: ("_placed" not in r, r.get("duration_s") or 0))
     out = {track_key(ref): {"offset_s": 0.0, "drift_ms_per_h": 0, "by": "reference"}}
     for r in tracks:
         if r is ref:
             continue
-        if _device(r) == _device(ref):
+        tip, back = _double_ender(ref, r), _double_ender(r, ref)
+        if _device(r) == _device(ref) and not (tip or back):
             out[track_key(r)] = {"offset_s": 0.0, "drift_ms_per_h": 0, "by": "device"}
             continue
-        tip, back = _double_ender(ref, r), _double_ender(r, ref)
-        if tip or back:  # already lined up by link_double_enders
+        if tip or back:  # already lined up by link_double_enders or lineup.link
             sign = 1 if tip else -1
             out[track_key(r)] = {"offset_s": sign * (tip or back)["offset_s"],
-                              "drift_ms_per_h": sign * ((tip or back).get("drift_ms_per_h") or 0), "by": "sound"}
+                              "drift_ms_per_h": sign * ((tip or back).get("drift_ms_per_h") or 0),
+                              "by": (tip or back).get("by", "sound")}
             continue
         a = align(ref["_path"], r["_path"]) if ref.get("_path") and r.get("_path") else {}
         if (a.get("match") or 0) >= ALIGN_MIN:
