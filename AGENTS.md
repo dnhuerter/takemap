@@ -34,7 +34,7 @@ Read this before changing code. Update it in the same pull request when a module
 | `background.py` | One project folder, local or on Drive, in the background: launchd job, retries, notification and mail when it is done |
 | `testrun.py` | Test drive and its report |
 | `benchmarks/spoken.py`, `benchmarks/speak.py` | Test recordings with known mistakes, read by a real run; the synthetic voices behind them. Development only |
-| `macos/core/` | Read-only data for the Mac app. `macos/web/` displays it (`calendar.js` the recording days), `macos/*.swift` is the shell, `macos/icon.py` draws the app icon |
+| `macos/core/` | Read-only data for the Mac app. `macos/web/` displays it (`calendar.js` the recording days, `look.css` the colours and the sheet all apps share), `macos/*.swift` is the shell, `macos/icon.py` draws the app icon |
 
 ## Where new code goes
 
@@ -44,6 +44,7 @@ Read this before changing code. Update it in the same pull request when a module
 - **A model that runs in its own venv:** a file with a function `answer(...)`, called through `workers.ask`.
 - **Drive or mail code:** `drive.py` or `mailer.py`. **Transcription code:** a module of its own, called from `check_new_recordings.py`.
 - **A new job that fits no row above:** a new module and a new row.
+- **Anything visible in the Mac app:** follow `docs/design.md`; a rule or colour that changes is changed there and in `macos/web/look.css`.
 - **A module the Mac app imports:** also add it to the copy list in `macos/build.sh`.
 
 ## Rules

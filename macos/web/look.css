@@ -1,0 +1,13 @@
+/* The look all modules share, explained in docs/design.md. Another app copies this file and sets data-module on its main element. */
+/* --tone fills the module's card, --sheet the sheet, --on is the text on both, --mark a deviation on it, --leaf the same colour light enough for text on black. */
+[data-module=audiomap]{--tone:#1f5638;--on:#f3f0e7;--on-tint:243 240 231;--mark:#ff8a72;--leaf:#86c49f;--sheet:var(--tone)}
+[data-module=papercut]{--tone:#eab92e;--on:#161614;--on-tint:22 22 20;--mark:#ff8a72;--leaf:#eab92e;--sheet:#2c2511}
+[data-module=redline]{--tone:#23479b;--on:#f3f0e7;--on-tint:243 240 231;--mark:#ff8a72;--leaf:#9db5ee;--sheet:var(--tone)}
+.night [data-module=audiomap]{--sheet:#2b774d;--mark:#ffb09e}
+/* A sheet is always dark. Yellow glares as a large area, so there it is the colour of the sound instead. */
+[data-module=papercut] .on-sheet{--on:#eab92e;--on-tint:234 185 46}
+/* Whatever lies on the sheet takes its colours from it, under the names used everywhere else. */
+.on-sheet{--ink:var(--on);--paper:var(--sheet);--tint:var(--on-tint);--red:var(--mark);--wave:var(--on);--raised:transparent;
+  --line:rgb(var(--on-tint)/.38);--soft:rgb(var(--on-tint)/.92);--rest:rgb(var(--on-tint)/.6);--gap:rgb(var(--on-tint)/.12);color:var(--on)}
+/* Two small corners on top, two large ones below, like the cards. A dashed line divides a sheet, a solid one divides the page. */
+.sheet-top,.sheet-end{background:var(--sheet);border-radius:6px 6px 28px 28px}
