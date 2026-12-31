@@ -1118,10 +1118,10 @@ function listProjects(){
     // The running step names the number of recordings itself.
     if(!p.temporary&&!(p.transcription?.active&&p.transcription.total))info.append(element('span',p.indexed&&p.episodes?count:p.tracks+(p.tracks===1?' recording':' recordings')));
     const [state]=stateOf({missing:p.missing,...p.transcription,indexed:p.indexed});
-    // In the colour of the module what is under way or waits for the user, in red only what went wrong.
-    const tone=p.transcription?.failed||p.transcription?.problem!==undefined?'failed':!p.indexed||p.missing?'highlight':'';
+    // In the colour of the module what is under way or waits for the user, also after a problem.
+    const tone=!p.indexed||p.missing||p.transcription?.failed||p.transcription?.problem!==undefined?'highlight':'';
     if(p.scanning)info.append(element('span','Scanning…','highlight'));
-    else if(p.failed)info.append(element('span','Check folders','failed'));
+    else if(p.failed)info.append(element('span','Check folders','highlight'));
     else if(p.transcription)info.append(element('span',state,tone));
     else if(p.checks)info.append(element('span',checks,'highlight'));
     else info.append(element('span',state,tone));
