@@ -38,7 +38,7 @@ Every capability in detail: [docs/features.md](docs/features.md). The app: [maco
 
 <p>
 <img src="docs/mac-start.jpg" width="49%" alt="Start page of the Mac app: one card each for audiomap, papercut and redline">
-<img src="docs/mac-progress.jpg" width="49%" alt="Project list of the Mac app: 88 of 214 recordings transcribed, about 5 hours left">
+<img src="docs/mac-progress.jpg" width="49%" alt="Start page of audiomap with its projects: 88 of 214 recordings transcribed, about 5 hours left">
 </p>
 
 *Pick a card, show it the folders, then watch the progress, or don't. The sorting is one of three tools around the edit: papercut turns a script into sound, redline (planned) keeps client notes across versions. Each one works on its own.*

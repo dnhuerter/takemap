@@ -3,7 +3,7 @@
 // A new module is a card in index.html, an entry here and its colour in shelf.css.
 const modules={
   audiomap:{title:['Your audio.','Sorted.'],line:'Show me your files. I’ll take it from here.',
-    docs:'Where are your documents?',audio:'Where are your audio files?',helper:'All in one place? Just pick one folder.',action:'New project'},
+    docs:'Where are your documents?',audio:'Where are your audio files?',helper:'All in one place? Just pick one folder.',action:'Create project'},
   papercut:{title:['Your script.','Out loud.'],line:'Show me your script. I’ll find the voices.',
     docs:'Where is your script?',audio:'Where are your recordings?',helper:'No script yet? Start with a blank page.',action:'New script'},
   redline:{title:['Your notes.','In one place.'],line:'Client notes, all versions. No note left behind.',
@@ -21,6 +21,7 @@ function showModule(name){
   for(const id of ['docs','audio'])byId(id).firstElementChild.firstChild.data=m[id];
   byId('helper').textContent=m.helper;
   byId('scan').firstChild.data=m.action+' ';
+  showStart();
   photo.querySelector('.art').replaceChildren(cardOf(name).querySelector('img').cloneNode());
 }
 // Forwards the card takes the place of the menu's picture, backwards it returns to the row.
@@ -49,12 +50,13 @@ async function slideCard(name,back){
   // A scan or a project can have taken over in the meantime.
   if(!board.hidden){shelf.hidden=start.hidden=true;return}
   shelf.hidden=!back;start.hidden=back;
-  (back?card:byId('archive')).focus({preventScroll:true});
+  if(back)card.focus({preventScroll:true});
+  else focusStart();
 }
 for(const card of shelf.children)card.onclick=()=>{
   if(sliding)return;
   showModule(card.dataset.module);
-  toggleDrawer(false,false);
+  setAdding(false);
   slideCard(card.dataset.module,false);
 };
 byId('startHome').onclick=()=>{if(checking.hidden)slideCard(start.dataset.module,true)};

@@ -73,17 +73,28 @@ for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your
   assert(await shelf.isVisible());
 }
 await shot('start');
-assert.equal(await page.locator('#docs svg,#audio svg').count(),0);
-assert.equal(await page.locator('.left #archive').count(),0);
+// The projects are there at once, New project asks for the two folders in the same place.
+const list=page.locator('#projects'),chooser=page.locator('.chooser');
 const newProject=page.getByRole('button',{name:'New project',exact:true});
-const openProject=page.getByRole('button',{name:'Open project',exact:true});
-const button=await newProject.boundingBox();
-await newProject.click();await page.mouse.move(8,8);await shot('hint');
+const createProject=page.getByRole('button',{name:'Create project',exact:true});
+assert(await list.isVisible()&&await chooser.isHidden()&&await createProject.isHidden());
+assert.equal(await page.locator('.project').count(),9);
+const titleTop=(await page.locator('.intro').boundingBox()).y;
+await newProject.click();
+assert(await chooser.isVisible()&&await list.isHidden()&&await newProject.isHidden());
+assert.equal((await page.locator('.intro').boundingBox()).y,titleTop,'headline stays');
+await page.keyboard.press('Escape');assert(await list.isVisible());
+await newProject.click();await page.locator('#drive').click();
+await page.locator('#showProjects').click();assert(await list.isVisible());
+await newProject.click();assert(await page.locator('#docs').isVisible(),'the Drive field is closed again');
+assert.equal(await page.locator('#docs svg,#audio svg').count(),0);
+const button=await createProject.boundingBox();
+await createProject.click();await page.mouse.move(8,8);await shot('hint');
 const hint=await page.locator('#folderHint').boundingBox();
 assert(hint.x>button.x+button.width && hint.x+hint.width<=width);
 assert.equal(await page.locator('#folderHint').textContent(),'Choose a folder first.');
 assert(await page.locator('#message').isHidden());
-assert.deepEqual(await newProject.boundingBox(),button);
+assert.deepEqual(await createProject.boundingBox(),button);
 if(width===1200)await page.waitForFunction(()=>!document.querySelector('#folderHint').textContent,null,{timeout:3500});
 await page.locator('#drive').click();await shot('drive');
 assert(await page.locator('#googleLine').isHidden());
@@ -104,13 +115,6 @@ await page.evaluate(()=>window.accept('driveError','Check the folder link and gi
 assert(await page.locator('#driveError').isVisible());
 await page.keyboard.press('Escape');
 assert(await page.locator('#driveError').isHidden());
-const photo=await page.locator('#photo').boundingBox();
-await page.mouse.click(photo.x+photo.width*.75,photo.y+photo.height*.33);
-await page.locator('#drawer').waitFor({state:'visible'});
-assert(await page.locator('#close').isVisible());
-assert(await page.locator('#docs').isHidden());
-await page.locator('#addProject button').click();
-await page.locator('#drawer').waitFor({state:'hidden'});
 await page.locator('#docs').focus();await page.keyboard.press('Enter');
 assert(await page.locator('#docs small').textContent());
 await page.evaluate(()=>{
@@ -119,7 +123,6 @@ await page.evaluate(()=>{
 });
 assert.equal(await page.locator('#checkCount').textContent(),'12 found');
 assert.equal(await page.locator('#checkLine').getAttribute('aria-valuenow'),null);
-assert(await openProject.isHidden());
 await page.evaluate(()=>window.accept('progress',{phase:'audio',done:2,total:24,elapsed:.5}));
 assert.equal(await page.locator('#checkCount').textContent(),'2 / 24 recordings');
 await page.evaluate(()=>window.accept('progress',{phase:'audio',done:8,total:24,elapsed:15,scripts:true}));
@@ -136,68 +139,44 @@ assert(await page.locator('#checkLine').evaluate(l=>Math.abs(l.firstElementChild
 await page.evaluate(()=>window.accept('driveError','Folder unavailable.'));
 assert(await page.locator('#checking').isHidden());
 await page.keyboard.press('Escape');
-await newProject.click();await page.getByText('No audio found.').waitFor();
-await page.locator('#archive').click();await shot('drawer');
+await createProject.click();await page.getByText('No audio found.').waitFor();
+assert(await chooser.isVisible(),'a failed search keeps the questions');
+await page.locator('#showProjects').click();
 if(width>670){
-  const diffs=await page.evaluate(()=>{
-    const top=s=>document.querySelector(s).getBoundingClientRect().top;
-    return [['.left header','.drawer-head'],['.intro','#drawer h2'],['.intro h1>span:last-child>span','#drawer h2 span'],['.chooser','#projects']].map(([a,b])=>Math.abs(top(a)-top(b)));
-  });
-  assert(diffs.every(d=>d<1),'alignment '+diffs);
+  await list.hover();await page.mouse.wheel(0,height*.68);
+  await page.waitForFunction(()=>document.querySelector('#projects').scrollTop>0);
+  assert.equal((await page.locator('.intro').boundingBox()).y,titleTop);
+  assert((await newProject.boundingBox()).y+54<=height,'New project stays in reach');
 }
-const drawer=page.locator('#drawer');
-if(width>670){
-  await drawer.evaluate(d=>{
-    const row=d.querySelectorAll('.project-entry')[1];
-    d.scrollTop+=row.getBoundingClientRect().top-document.querySelector('.chooser').getBoundingClientRect().top-14;
-  });
-  await shot('snapped');
-  const row=await page.locator('.project-entry').nth(1).boundingBox();
-  const guide=await page.locator('.chooser').boundingBox();
-  assert(Math.abs(row.y-guide.y)<1.1,'project snap '+width+' '+row.y+' vs '+guide.y);
-  await drawer.evaluate(d=>d.scrollTop=0);
-}
-const leftTop=(await page.locator('.intro').boundingBox()).y;
-const rect=await drawer.boundingBox();
-await page.mouse.move(rect.x+rect.width/2,rect.y+100);
-await page.mouse.wheel(0,height*.68);
-await page.waitForFunction(()=>document.querySelector('#drawer h2').getBoundingClientRect().bottom<=0);
-assert.equal((await page.locator('.intro').boundingBox()).y,leftTop);
-assert.equal(await page.evaluate(()=>document.querySelector('#projects').scrollTop),0);
 await shot('scrolled');
 const remove=page.getByRole('button',{name:'Remove Daybreak from list'});
 assert.equal(await remove.textContent(),'×');
 await remove.click();
 assert.equal(await page.locator('.project').count(),8);
-assert.equal(await page.locator('#projectList').getByText('Daybreak').count(),0);
+assert.equal(await page.locator('#projects').getByText('Daybreak').count(),0);
 assert(await page.locator('#projectUndo').isVisible());
 await shot('undo');
 const undo=await page.locator('#projectUndo').boundingBox();
 assert(undo.x>=0&&undo.x+undo.width<=width,'undo fits');
-assert(Math.abs(undo.x+undo.width/2-width/2)<1,'undo centred');
 await page.locator('#undoRemove').click();
 assert(await page.locator('#projectUndo').isHidden());
 assert.equal(await page.locator('.project').count(),9);
 assert(await page.locator('.project').nth(2).getByText('Daybreak').isVisible());
-await drawer.evaluate(d=>d.scrollTop=d.scrollHeight);
-const end=await page.locator('.project-entry').last().boundingBox();
+await page.locator('.project').last().scrollIntoViewIfNeeded();
+const end=await page.locator('.project').last().boundingBox();
 assert(end.y>=0&&end.y+end.height<=height+1,'last project reachable');
-await drawer.evaluate(d=>d.scrollTop=d.scrollHeight);await shot('add');
-await newProject.click();assert(await page.locator('.intro').isVisible());
-await page.locator('#archive').click();assert(await drawer.isVisible());
 const all=await page.evaluate(()=>{
-  const kept=[...document.querySelector('#projectList').childNodes],seen=[];
+  const kept=[...document.querySelector('#projects').childNodes],seen=[];
   for(const n of [1,0]){
     window.accept('projects',[{key:'1',title:'Harbour',episodes:1,checks:0,tracks:3,stamp:'25 Dec 2026 · 09:28',indexed:true}].slice(0,n));
-    seen.push(getComputedStyle(document.querySelector('.left')).visibility);
+    seen.push(document.querySelector('.chooser').hidden);
   }
-  document.querySelector('#projectList').replaceChildren(...kept);
+  document.querySelector('#projects').replaceChildren(...kept);showStart();
   return seen;
 });
-assert.deepEqual(all,['hidden','visible'],'one project is enough, none brings the welcome back');
-await drawer.evaluate(d=>d.scrollTop=0);
+assert.deepEqual(all,[true,false],'one project is enough, none brings the questions');
 await page.locator('.project').first().click();await shot('board');
-const colours=()=>page.evaluate(()=>['#start','#drawer','#board'].map(s=>getComputedStyle(document.querySelector(s)).color));
+const colours=()=>page.evaluate(()=>['#start','#projects','#board'].map(s=>getComputedStyle(document.querySelector(s)).color));
 const day=await colours(),shade=page.locator('#overview .shade');
 await shade.click();await shot('night');
 assert.equal(await shade.getAttribute('aria-pressed'),'true');
@@ -209,10 +188,10 @@ await page.evaluate(()=>{
   window.moving=[p('Harbour',run(9,36)),p('Island',run(36,36)),p('Ferry',run()),p('Coast',run(0,0)),p('Drive',run(0,8)),p('Long',{transcription:{available:true,active:true,done:0,total:23,seconds:230000,since:575}}),p('Sound',{transcription:{available:true,active:true,done:14,total:14,step:{name:'sound',done:5,total:14,seconds:100000,heard:40000,speed:10,since:0}}}),p('Sorted',{transcription:{available:true,active:true,done:14,total:14,step:{name:'sorting',total:14}}}),p('Lighthouse',{transcription:{available:true,done:9,total:36}}),p('Storm',{indexed:true,checks:2})];
 });
 const moved=await page.evaluate(()=>{
-  const kept=[...document.querySelector('#projectList').childNodes];
+  const kept=[...document.querySelector('#projects').childNodes];
   window.accept('projects',window.moving);
   const seen=[...document.querySelectorAll('.project')].map(n=>n.querySelector('.facts').innerText.replace(/\s+/g,' ')+' | '+(n.querySelector('.progress span')?.style.transform??'none'));
-  document.querySelector('#projectList').replaceChildren(...kept);
+  document.querySelector('#projects').replaceChildren(...kept);
   return seen;
 });
 assert.deepEqual(moved.map(t=>t.split(' | ')[1]),['scaleX(0.25)','scaleX(1)','','scaleX(0)','','scaleX(0.02)','scaleX(0.4)','','none','none']);
@@ -262,7 +241,7 @@ assert.match(await page.locator('#files .file').first().textContent(),/^Script: 
 await page.locator('#files .file').first().click();
 assert.equal(await page.evaluate(()=>window.openedDocument),'open:SampleScript123');
 await page.getByRole('button',{name:/Export 1 track \(AAF\)/}).click();
-await page.getByText('AAF saved, 2 tracks in sync. Some positions are only estimated by clock.').waitFor();
+await page.getByText('AAF saved, 2 tracks in sync. Some positions are only estimated.').waitFor();
 if(width>670){
   const tops=await page.evaluate(()=>['#heads .file.head','#lanes .track:not(.script)'].map(s=>[...document.querySelectorAll(s)].map(n=>[n.getBoundingClientRect().top,n.getBoundingClientRect().height].map(Math.round))));
   // The waveform, the tracks and the script share both edges.
@@ -539,11 +518,11 @@ await page.locator('.episode-row').nth(5).click();await page.locator('#episode')
 await page.keyboard.press('Escape');assert(await page.locator('#episode').isHidden());assert(await page.locator('#board.dark').isVisible());
 assert.equal(await page.evaluate(()=>window.paused),2);
 await page.locator('#reset').click();await page.waitForTimeout(250);assert(await page.locator('#start').isVisible());
-assert(await page.locator('#drawer').isVisible());
+assert(await list.isVisible());
 await page.locator('.project').first().click();await page.waitForTimeout(250);
 await page.locator('#home').click();await page.waitForTimeout(250);
-assert(await page.locator('#drawer').isVisible());
-assert(await page.locator('.left .intro').isHidden());
+assert(await list.isVisible());
+assert(await chooser.isHidden());
 assert.deepEqual(errors,[]); console.log('passed',width);await page.close();
 }
 }finally{await browser.close()}

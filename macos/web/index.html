@@ -26,11 +26,12 @@
 </main>
 <main id="start" data-module="audiomap" hidden>
 <section class="left">
-<header><button class="brand" id="startHome" title="All modules">audiomap</button></header>
+<header><button class="brand" id="startHome" title="All modules">audiomap</button><button id="showProjects" hidden><span aria-hidden="true">←</span> Projects</button></header>
 <div class="intro">
 <h1><span><span>Your audio.</span></span><span><span>Sorted.</span></span></h1>
 <p>Show me your files. I’ll take it from here.</p>
 </div>
+<section id="projects" aria-label="Projects" hidden></section>
 <section class="chooser">
 <div id="docChoice">
 <button class="choose" id="docs"><span>Where are your documents?<small></small></span><span aria-hidden="true">→</span></button>
@@ -47,13 +48,13 @@
 <p id="googleLine" role="status" hidden><span></span> <button id="google"></button></p>
 </section>
 <div class="actions">
-<button id="scan">New project <span aria-hidden="true">→</span></button>
+<button id="newProject" hidden>New project <span aria-hidden="true">→</span></button>
+<button id="scan">Create project <span aria-hidden="true">→</span></button>
 <div id="folderHint" class="hint" role="status" aria-live="polite"></div>
 <div id="projectUndo" class="hint" hidden><span role="status">Removed from list.</span> <button id="undoRemove">Undo</button></div>
 </div>
 </section>
 <div id="photo"><span class="art"><img alt="" src="card.webp"></span>
-  <button id="archive" aria-controls="drawer" aria-expanded="false"><span class="card-label"><span>Open project</span><span aria-hidden="true">↗</span></span></button>
   <div id="checking" hidden>
     <div class="check-copy">
       <div class="card-label">Checking your files…</div>
@@ -63,11 +64,6 @@
       <div class="check-actions"><button id="backgroundScan">Run in background</button><button id="cancelScan">Cancel</button></div>
     </div>
   </div>
-  <aside id="drawer" aria-label="Projects" inert>
-    <div class="drawer-head"><span class="label">On this Mac</span><button id="close" aria-label="Close projects">×</button></div>
-    <h2>Open <span>project.</span></h2>
-    <section id="projects"><div id="projectList"></div><div id="addProject"><button>New project <span aria-hidden="true">→</span></button></div></section>
-  </aside>
 </div>
 
 </main>
