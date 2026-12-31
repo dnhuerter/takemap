@@ -8,7 +8,7 @@
 body,p,h1{margin:0}
 body{background:var(--paper);color:var(--ink);font:430 16px Sans,Arial,sans-serif;letter-spacing:-.008em;-webkit-font-smoothing:antialiased}
 button{color:inherit;border:0;background:none;font:inherit;cursor:pointer;padding:0;letter-spacing:inherit;transition:opacity 120ms,transform 120ms var(--snap)}
-button:not(.choose,#archive,.project):active{transform:translateY(1px)}
+button:not(.choose,.project):active{transform:translateY(1px)}
 button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 button:disabled{opacity:.6;cursor:progress}
 /* Only times that tick or stand in a column: the tabular figures of this font also widen full stops and commas. */
@@ -35,10 +35,10 @@ small:empty{display:none}
 
 #helper,#googleLine,footer{font-size:clamp(13px,1.1vw,17px);margin-top:15px;color:var(--soft)}
 .actions{display:flex;align-items:center;gap:clamp(14px,1.8vw,34px)}
-#scan,#addProject button{border-radius:8px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:2.7vw;padding:15px 20px;min-height:54px;font-size:clamp(17px,1.6vw,24px);white-space:nowrap;transition:background .13s}
-#scan:hover,#addProject button:hover{background:var(--tone);color:var(--on)}
-#scan span,#addProject span{font-size:1.3em;line-height:.7;transition:transform .16s var(--snap)}
-#scan:hover span,#addProject button:hover span{transform:translateX(4px)}
+#scan,#newProject{border-radius:8px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:2.7vw;padding:15px 20px;min-height:54px;font-size:clamp(17px,1.6vw,24px);white-space:nowrap;transition:background .13s}
+#scan:hover,#newProject:hover{background:var(--tone);color:var(--on)}
+#scan span,#newProject span{font-size:1.3em;line-height:.7;transition:transform .16s var(--snap)}
+#scan:hover span,#newProject:hover span{transform:translateX(4px)}
 .hint{font-size:clamp(17px,2.1vw,36px);line-height:1.1;text-wrap:balance;animation:hint-in 180ms ease-out backwards}
 .hint:empty{display:none}
 #folderHint:not(:empty){animation:hint-in 180ms ease-out backwards,hint-out 400ms 2.2s ease-out forwards}
@@ -56,16 +56,12 @@ small:empty{display:none}
 #googleLine button{text-decoration:underline;text-underline-offset:3px}
 #googleLine button:hover{color:var(--leaf)}
 #driveEntry button{text-align:right;font-size:clamp(22px,2vw,32px);min-height:40px}
-@media(max-width:900px){#scan,#addProject button{padding:12px 15px;gap:12px}.hint{font-size:16px}}
-@media(max-width:370px){#scan{padding:10px;gap:6px}.hint{font-size:14px}}
-#archive{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;color:var(--on)}
+@media(max-width:900px){#scan,#newProject{padding:12px 15px;gap:12px}.hint{font-size:16px}}
+@media(max-width:370px){#scan,#newProject{padding:10px;gap:6px}.hint{font-size:14px}}
 .card-label{display:flex;align-items:baseline;justify-content:space-between;width:26vw;border-bottom:1px solid currentColor;padding-bottom:.22em;font-size:min(3.1vw,5.2vh);font-weight:680;letter-spacing:-.025em}
 .card-label>span:last-child{font-size:.76em;transition:transform 150ms var(--snap)}
 button:enabled:hover .card-label>span:last-child{transform:translate(3px,-3px)}
-#archive:focus-visible{outline-offset:-6px}
-.show #archive{visibility:hidden}
 #checking{animation:appear 180ms var(--snap);pointer-events:none}
-#photo:has(#checking:not([hidden])) :is(#archive,#drawer){visibility:hidden;transition:none}
 #photo:has(#checking:not([hidden])) .art{opacity:.32}
 #photo #checking{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink)}
 .check-copy{width:32vw}
@@ -179,23 +175,10 @@ nav:has(#types[hidden]) #time{display:none}
 #board:not(.dark) nav button{flex-shrink:0}
 #board:not(.dark) .row .review-status{justify-self:start;background:var(--red);color:var(--paper);font-size:.84em;border-radius:2em;padding:.12em .7em}
 
-#photo{background:var(--tone);transition:background 170ms ease-out}
-#photo.show{background:none}
-#photo.show .art{opacity:0}
-#drawer{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;visibility:hidden;opacity:0;color:var(--ink);padding:clamp(22px,3.8vh,64px) 3.8vw;transition:opacity 155ms ease-out,visibility 0s 160ms}
-.show #drawer{visibility:visible;opacity:1;transition-delay:0s}
-.drawer-head,.project-name,.facts{display:flex;align-items:center;justify-content:space-between}
-.drawer-head{height:clamp(23px,2.4vw,36px)}
-#close{font-size:34px;line-height:1;padding:5px 0 5px 12px}
-h2{font-size:clamp(38px,4.8vw,88px);font-weight:700;line-height:1.12;letter-spacing:-.04em;overflow:hidden;padding:.15em .05em .26em;margin:8vh -.05em 5vh}
-.show h2,.show #projects{animation:appear 180ms var(--snap)}
-#addProject{padding:4vh 0;scroll-snap-align:end}
-#projectList:not(:has(.project-entry))+#addProject{display:none}
-/* An open list has the page to itself. */
-#start:has(.project-entry):has(.show) .left{visibility:hidden}
-#start:has(.project-entry):has(.show) #projectUndo{visibility:visible;position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:3vh;background:var(--ink);color:var(--paper);padding:14px 18px;white-space:nowrap}
+#photo{background:var(--tone)}
+.project-name,.facts{display:flex;align-items:center;justify-content:space-between}
 @media(max-width:670px){#projectUndo{position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:3vh;background:var(--ink);color:var(--paper);padding:14px 18px;white-space:nowrap}}
-.project-entry{position:relative;display:grid;align-content:center;padding:18px 0;min-height:calc(2 * var(--question-height))}
+.project-entry{position:relative;padding:clamp(14px,2.2vh,24px) 0}
 .project{display:block;width:100%;min-width:0;text-align:left}
 .project::after{content:'';position:absolute;inset:0 -14px;border-radius:8px;transition:background .12s}
 .project:hover::after{background:#ffffff0d}
@@ -210,31 +193,18 @@ h2{font-size:clamp(38px,4.8vw,88px);font-weight:700;line-height:1.12;letter-spac
 .project-name{font-size:clamp(23px,2.5vw,43px);font-weight:680;letter-spacing:-.025em;line-height:1.15;gap:12px;overflow-wrap:anywhere}
 .project-name span:last-child{font-size:.76em}
 .facts{justify-content:flex-start;gap:20px;margin-top:14px;font-size:clamp(15px,1.42vw,24px)}
-.coral,.project:hover .project-name,#close:hover{color:#ff644b}
-@media(max-width:670px){#photo.show{position:fixed;inset:0;z-index:5;height:100dvh}.show #drawer{padding:24px}}
+.coral,.project:hover .project-name{color:#ff644b}
 #message{pointer-events:none;bottom:auto;top:15px}
-.project:focus-visible{outline-offset:0;outline-width:1px}
+.project-entry+.project-entry{border-top:1px solid var(--line)}
+.project:focus-visible{outline-offset:-2px;outline-width:1px}
 
-/* Both halves share the same header, headline, list and action tracks. */
-@media(min-width:671px){
-  #start{--edge:3.8vw;grid-template-rows:auto minmax(3vh,1fr) auto minmax(3vh,1fr) auto minmax(3vh,1fr) auto}
-  .left,#photo,#drawer{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;grid-row:1/-1;min-height:0;min-width:0;gap:0}
-  .left,#drawer{padding:clamp(22px,3.8vh,64px) var(--edge) clamp(26px,5vh,80px)}
-  .left{grid-column:1}
-  #photo{grid-column:2}
-  #start:has(.project-entry) #photo.show{grid-column:1/-1}
-  #drawer{grid-column:1;position:relative;scroll-snap-type:y proximity;scroll-padding-top:var(--snap-top,0px)}
-  .left header,.drawer-head{grid-row:1}
-  .intro,#drawer h2{grid-row:3}
-  #drawer h2{font-size:min(6vw,11vh);line-height:1;align-self:start;overflow:visible;margin:0;padding:0}
-  #drawer h2 span{display:block;margin-top:.08em}
-  .chooser{grid-row:5}
-  .actions{grid-row:7}
-  #projects{grid-row:5/-1;min-height:0;contain:size}
-  .project-entry{padding:clamp(10px,1.5vh,20px) 0;scroll-snap-align:start}
-  .project:focus-visible{outline-offset:-2px}
-}
-@media(min-width:671px) and (max-width:900px){#start{--edge:3.2vw}}
+/* The list scrolls between the headline and New project, the headline stays where the folder questions have it. */
+.intro{margin-top:4vh}
+.chooser{margin-block:auto}
+#showProjects{font-size:clamp(15px,1.3vw,20px)}
+#showProjects:hover{color:var(--leaf)}
+#projects{animation:appear 180ms var(--snap);margin-inline:-14px;padding-inline:14px}
+@media(min-width:671px){#projects{flex:1;contain:size;min-height:190px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}}
 
 /* File view: facts and files, takes and tracks, transcript. Red only marks what needs attention. The overview stays in place underneath. */
 body:has(#board.single){overflow:hidden}

@@ -82,7 +82,7 @@ function showProgress({phase,done=0,total=0,scripts=false,elapsed=0}){
   estimateTimer=setInterval(tick,1000);
 }
 function busy(value){
-  for(const id of ['scan','archive','refresh','docs','audio','drive'])byId(id).disabled=value;
+  for(const id of ['scan','newProject','refresh','docs','audio','drive'])byId(id).disabled=value;
   for(const row of document.querySelectorAll('#projects button,#undoRemove'))row.disabled=value;
   notice('');
   clearInterval(estimateTimer);
@@ -996,17 +996,7 @@ function render(data){
     ' Durations include every track.'+(data.unknown?' Unknown duration · '+data.unknown:'');
   swap(board);showPlot(view);
 }
-const drawer=byId('drawer'),undoBar=byId('projectUndo');
-// Keep the snap area level with both folder questions as the window changes.
-const chooser=start.querySelector('.chooser');
-const projectGuide=new ResizeObserver(()=>{
-  if(start.hidden||innerWidth<=670)return;
-  const bounds=drawer.getBoundingClientRect();
-  const top=chooser.getBoundingClientRect().top-bounds.top;
-  drawer.style.setProperty('--snap-top',Math.max(0,top)+'px');
-});
-for(const node of [drawer,chooser,byId('projects')])projectGuide.observe(node);
-
+const undoBar=byId('projectUndo'),projectList=byId('projects');
 let undoTimer;
 function hideUndo(){
   clearTimeout(undoTimer);
@@ -1030,19 +1020,23 @@ byId('undoRemove').onclick=()=>{
   hideUndo();
   send('undoRemove');
 };
-function toggleDrawer(open,focus=true){
+// The start page lists the projects. New project puts the two folder questions in their place, and so does an empty list.
+let adding=false;
+function showStart(){
+  const has=start.dataset.module==='audiomap'&&!!projectList.firstChild,list=has&&!adding;
+  projectList.hidden=byId('newProject').hidden=!list;
+  start.querySelector('.chooser').hidden=start.querySelector('.intro p').hidden=byId('scan').hidden=list;
+  byId('showProjects').hidden=!has||list;
+}
+function setAdding(value){
   notice('');
   hideUndo();
-  if(open)drawer.scrollTop=0;
-  drawer.inert=!open;
-  drawer.toggleAttribute('inert',!open);
-  byId('archive').setAttribute('aria-expanded',String(open));
-  byId('photo').classList.toggle('show',open);
+  adding=value;
+  showStart();
   send('start');
-  if(focus){
-    if(open)(byId('projects').querySelector('button')||byId('close')).focus({preventScroll:true});
-    else byId('archive').focus({preventScroll:true});
-  }
+}
+function focusStart(){
+  (projectList.hidden?byId('docs'):projectList.querySelector('button')).focus({preventScroll:true});
 }
 // Rough on purpose, to plan the day with. Until the speed is measured, 8 minutes of audio per minute of work count.
 // The recording in work counts by the time spent on it, at most up to nearly its average length.
@@ -1102,9 +1096,7 @@ function showState(state){
   button.onclick=()=>send(action);
 }
 function listProjects(projects){
-  const area=byId('projectList');
-  area.replaceChildren();
-  if(!projects.length)area.append(element('p','Pick a folder to get started.'));
+  projectList.replaceChildren();
   for(const p of projects){
     const row=element('button',undefined,'project');
     const heading=element('span',undefined,'project-name');
@@ -1142,14 +1134,16 @@ function listProjects(projects){
     if(p.temporary)meta.append(element('small','View progress'));
     else meta.append(element('small','Updated  '+p.stamp),remove);
     entry.append(row,meta);
-    area.append(entry);
+    projectList.append(entry);
   }
+  showStart();
 }
-byId('archive').onclick=()=>toggleDrawer(!byId('photo').classList.contains('show'));
-byId('close').onclick=()=>toggleDrawer(false);
-byId('addProject').firstElementChild.onclick=()=>{toggleDrawer(false,false);byId('docs').focus({preventScroll:true})};
-// Once there is a project, its list is the start page.
-const hasProjects=()=>!!drawer.querySelector('.project-entry');
+byId('newProject').onclick=()=>{setAdding(true);focusStart()};
+byId('showProjects').onclick=()=>{
+  if(!driveEntry.hidden)editDrive(false);
+  setAdding(false);
+  focusStart();
+};
 const driveEntry=byId('driveEntry'),driveLink=byId('driveLink');
 let google;
 // The line takes the helper's place while a Drive link is being entered.
@@ -1174,7 +1168,7 @@ function editDrive(open){
   byId('docChoice').hidden=open;
   byId('drive').setAttribute('aria-expanded',String(open));
   if(open){
-    toggleDrawer(false,false);
+    setAdding(true);
     driveLink.focus();
     driveLink.select();
   }else byId('drive').focus({preventScroll:true});
@@ -1204,7 +1198,7 @@ byId('drive').onclick=()=>editDrive(true);
 byId('cancelDrive').onclick=()=>{driveLink.value='';editDrive(false)};
 driveEntry.onsubmit=e=>{e.preventDefault();commitDrive()};
 window.addEventListener('paste',e=>{
-  if(start.hidden||!driveEntry.hidden||!drawer.inert)return;
+  if(start.hidden||!driveEntry.hidden)return;
   const value=e.clipboardData?.getData('text/plain')||'';
   if(!folderId(value))return;
   e.preventDefault();
@@ -1221,7 +1215,7 @@ function showFolderHint(){
 }
 byId('cancelScan').onclick=()=>send('cancel');
 byId('backgroundScan').onclick=()=>{
-  if(document.body.classList.contains('red'))goHome(true);
+  if(document.body.classList.contains('red'))goHome();
   else send('background');
 };
 window.addEventListener('keydown',e=>{
@@ -1246,14 +1240,14 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key!=='Escape')return;
   if(!byId('driveError').hidden){notice('');return}
-  if(!start.hidden&&byId('photo').classList.contains('show'))toggleDrawer(false);
-  else if(!start.hidden&&!driveEntry.hidden)editDrive(false);
+  if(!start.hidden&&!driveEntry.hidden)editDrive(false);
+  else if(!start.hidden&&!byId('showProjects').hidden)byId('showProjects').click();
   else if(!episode.hidden)closeEpisode();
 });
 window.accept=(event,payload)=>{
   if(['openProjects','busy','data'].includes(event))leaveShelf();
   if(event==='projects')listProjects(payload);
-  if(event==='openProjects')toggleDrawer(true,false);
+  if(event==='openProjects')setAdding(false);
   if(event==='removed')offerUndo();
   if(event==='folderNeeded')showFolderHint();
   if(event==='picked'){
@@ -1278,19 +1272,18 @@ window.accept=(event,payload)=>{
 };
 for(const id of ['docs','audio','scan','refresh'])byId(id).onclick=()=>{
   if(id==='scan'&&!driveEntry.hidden&&!commitDrive())return;
-  if(id==='docs'||id==='audio')toggleDrawer(false,false);
+  if(id==='docs'||id==='audio')setAdding(true);
   send(id);
 };
-function goHome(showProjects){
+function goHome(){
   closeEpisode();
   send('reset');busy(false);view='time';swap(start);document.body.classList.remove('dark');timelineOffset=undefined;plot.replaceChildren();
   for(const el of document.querySelectorAll('.choose small'))el.textContent='';
   driveLink.value='';
   if(!driveEntry.hidden)editDrive(false);
-  toggleDrawer(showProjects||hasProjects(),false);
+  setAdding(false);
 }
-for(const id of ['home','fileHome'])byId(id).onclick=()=>goHome(false);
-for(const id of ['reset','fileReset'])byId(id).onclick=()=>goHome(true);
+for(const id of ['home','fileHome','reset','fileReset'])byId(id).onclick=goHome;
 byId('fileTypes').onclick=()=>{closeEpisode();if(view!=='types')showPlot('types')};
 for(const id of ['time','types'])byId(id).onclick=()=>{
   if(id!==view)showPlot(id);

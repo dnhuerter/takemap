@@ -35,9 +35,5 @@
 .entering .actions{animation-delay:220ms}
 .waiting .left{opacity:0;transition:opacity 160ms}
 @keyframes enter{from{opacity:0;transform:translateY(16px)}}
-/* The words show on hover here too, over the faded picture. */
-#archive .card-label{opacity:0;transition:opacity 150ms}
-#archive:is(:hover,:focus-visible) .card-label{opacity:1}
-#photo:has(#archive:is(:hover,:focus-visible)) .art{opacity:.2}
 #start:not([data-module=audiomap]) #drive{display:none}
 @media(max-width:670px){#shelf{display:block;overflow-y:auto}.card{display:block;width:100%;height:150vw;margin-bottom:16px}}
