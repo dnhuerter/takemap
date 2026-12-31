@@ -63,7 +63,7 @@ PLACE = {"small_room": "indoors inside drinnen room raum", "hall": "indoors insi
          "public_space": "indoors inside drinnen public öffentlich",
          "outdoors_urban": "outdoors outside draußen street straße city stadt",
          "outdoors_nature": "outdoors outside draußen nature natur forest wald park"}
-KIND = {"memo": SOURCE["voice_memo"], "interview": "interview gespräch", "ambience": "ambience atmo atmosphäre",
+KIND = {"memo": SOURCE["voice_memo"], "interview": "interview gespräch", "podcast": "podcast show sendung moderation", "ambience": "ambience atmo atmosphäre",
         "field": SOURCE["field_recorder"], "studio": "studio"}
 # shortcut: car only from PANNs sound labels (engine, vehicle); a quiet parked car is missed, add a scene class later
 CAR = re.compile(r"\b(car|vehicle|engine|motor)", re.I)

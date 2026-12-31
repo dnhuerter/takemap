@@ -19,6 +19,9 @@ final class Checker: NSObject,WKNavigationDelegate {
         window.accept('projects',[{key:'test',title:'Example',episodes:7,checks:2,tracks:8,stamp:payload.stamp,indexed:true}]);
         await document.fonts.ready;
         document.getAnimations().forEach(a=>a.finish());
+        get('.card[data-module=audiomap]').click();
+        await wait(900);
+        if(!get('#shelf').hidden||get('#start').hidden)throw Error('card opens the menu');
         const target=document.elementFromPoint(innerWidth*.8,innerHeight*.32);
         if(!target.closest('#archive'))throw Error('SD click '+target.tagName);
         target.click();
@@ -51,11 +54,9 @@ final class Checker: NSObject,WKNavigationDelegate {
         window.accept('data',payload);
         if(!get('#checking').hidden)throw Error('scan completion');
         await wait(320);
-        const center=get('.latest').getBoundingClientRect();
-        if(Math.abs(center.x+center.width/2-innerWidth/2)>2)throw Error('latest '+center.x);
-        const items=document.querySelectorAll('.moment');
-        if(items.length!==payload.tracks)throw Error('tracks');
-        const ordered=[...payload.timeline].sort((a,b)=>(a.date||'z').localeCompare(b.date||'z'));
+        const ordered=[...payload.timeline].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).filter((t,i,all)=>!i||t.date.slice(0,10)!==all[i-1].date.slice(0,10));
+        const items=document.querySelectorAll('.sheets button');
+        if(items.length!==ordered.length)throw Error('recording days');
         for(let i=0;i<items.length;i++){
           items[i].click();
           document.getAnimations().forEach(a=>a.finish());

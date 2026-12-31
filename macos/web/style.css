@@ -1,8 +1,8 @@
 @font-face{font-family:Sans;font-weight:400 900;src:url(schibstedgrotesk.ttf)}
 :root{--snap:cubic-bezier(.16,.85,.23,1)}
-/* Dark mode turns the project pages into the colours of the project list. The start page stays cream, list and Material are dark either way. */
-:root,.night :is(#start,body:not(.red),.dark){--ink:#161614;--red:#be2616;--sand:#e6e1d3;--paper:#f3f0e7;--line:#c3bfb5;--thin:#f3f0e74d;--raised:#fbf9f3;--soft:#625f58;--tint:22 22 20;--wave:#57544c;--rest:#a5a196;--gap:#e8e5dc}
-:root.night,.night :is(#board:not(.dark),.dark #episode){--ink:#f3f0e7;--red:#ff644b;--sand:#161614;--paper:#161614;--line:#67655f;--thin:#67655f;--raised:#ffffff14;--soft:#b7b6ac;--tint:243 240 231;--wave:#b7b6ac;--rest:#858176;--gap:#494944}
+/* Dark mode turns the project pages into the colours of the project list. The start page, list and Material are dark either way. */
+:root,.night .dark{--ink:#161614;--red:#be2616;--sand:#e6e1d3;--paper:#f3f0e7;--line:#c3bfb5;--thin:#f3f0e74d;--raised:#fbf9f3;--soft:#625f58;--tint:22 22 20;--wave:#57544c;--rest:#a5a196;--gap:#e8e5dc}
+:root.night,.night :is(#board:not(.dark),.dark #episode),body:not(.red),#start{--ink:#f3f0e7;--red:#ff644b;--sand:#161614;--paper:#161614;--line:#67655f;--thin:#67655f;--raised:#ffffff14;--soft:#b7b6ac;--tint:243 240 231;--wave:#b7b6ac;--rest:#858176;--gap:#494944}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body,p,h1{margin:0}
@@ -12,14 +12,13 @@ button:not(.choose,#archive,.project):active{transform:translateY(1px)}
 button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 button:disabled{opacity:.6;cursor:progress}
 /* Only times that tick or stand in a column: the tabular figures of this font also widen full stops and commas. */
-.cursor::after,.scale,.line-head .time,button.row span:nth-child(4),#plot .length{font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.cursor::after,.scale,.line-head .time,button.row span:nth-child(4){font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .label,small{font-size:clamp(12px,1vw,14px)}
 header{display:flex;align-items:center;gap:2.4vw;padding-bottom:16px;border-bottom:1px solid var(--line)}
 header .brand{font-size:clamp(23px,2.4vw,36px);font-weight:750;line-height:1;letter-spacing:-.04em;margin-right:auto}
 #start{--question-height:clamp(62px,10.4vh,114px);min-height:100vh;display:grid;grid-template-columns:50% 50%;background:var(--paper);color:var(--ink)}
 .left{padding:clamp(22px,3.8vh,64px) 3.8vw clamp(26px,5vh,80px);display:flex;flex-direction:column;justify-content:space-between;gap:3vh;min-width:0}
-#photo{position:relative;background:#b90903;overflow:hidden}
-#photo img{width:100%;height:100%;position:absolute;object-fit:cover;object-position:49% 50%;animation:land 250ms var(--snap)}
+#photo{position:relative;overflow:hidden}
 #start header{border:0;padding:0}
 h1{font-size:min(6vw,11vh);font-weight:700;line-height:1;letter-spacing:-.04em}
 h1>span{display:block;overflow:hidden;padding:.08em .06em .12em;margin:-.08em -.06em -.12em}
@@ -30,14 +29,14 @@ h1>span+span>*{animation-delay:24ms}
 .choose>span:first-child{min-width:0}
 .choose>span:last-child{text-align:right}
 #audio{border-top:1px solid var(--line)}
-.choose small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:var(--red);margin-top:5px;font-size:13px;letter-spacing:0}
+.choose small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:var(--leaf);margin-top:5px;font-size:13px;letter-spacing:0}
 small:empty{display:none}
-.choose:hover{color:var(--red)}
+.choose:hover{color:var(--leaf)}
 
 #helper,#googleLine,footer{font-size:clamp(13px,1.1vw,17px);margin-top:15px;color:var(--soft)}
 .actions{display:flex;align-items:center;gap:clamp(14px,1.8vw,34px)}
 #scan,#addProject button{border-radius:8px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:2.7vw;padding:15px 20px;min-height:54px;font-size:clamp(17px,1.6vw,24px);white-space:nowrap;transition:background .13s}
-#scan:hover,#addProject button:hover{background:var(--red)}
+#scan:hover,#addProject button:hover{background:var(--tone);color:var(--on)}
 #scan span,#addProject span{font-size:1.3em;line-height:.7;transition:transform .16s var(--snap)}
 #scan:hover span,#addProject button:hover span{transform:translateX(4px)}
 .hint{font-size:clamp(17px,2.1vw,36px);line-height:1.1;text-wrap:balance;animation:hint-in 180ms ease-out backwards}
@@ -50,16 +49,16 @@ small:empty{display:none}
 #docs>span:last-child{grid-column:3}
 #drive{position:absolute;right:40px;top:50%;translate:0 -50%;width:40px;min-height:40px;display:grid;place-items:center}
 #drive svg{width:clamp(19px,2vw,29px);stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round}
-#drive:hover,#driveEntry button:hover{color:var(--red)}
+#drive:hover,#driveEntry button:hover{color:var(--leaf)}
 #driveEntry{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 40px 40px;min-height:var(--question-height)}
 #driveEntry input{width:100%;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:inherit;font-size:clamp(14px,1.3vw,20px);padding:9px 12px}
 #driveEntry input:focus{outline:none;border-color:var(--ink)}
 #googleLine button{text-decoration:underline;text-underline-offset:3px}
-#googleLine button:hover{color:var(--red)}
+#googleLine button:hover{color:var(--leaf)}
 #driveEntry button{text-align:right;font-size:clamp(22px,2vw,32px);min-height:40px}
 @media(max-width:900px){#scan,#addProject button{padding:12px 15px;gap:12px}.hint{font-size:16px}}
 @media(max-width:370px){#scan{padding:10px;gap:6px}.hint{font-size:14px}}
-#archive{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;color:var(--paper)}
+#archive{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;color:var(--on)}
 .card-label{display:flex;align-items:baseline;justify-content:space-between;width:26vw;border-bottom:1px solid currentColor;padding-bottom:.22em;font-size:min(3.1vw,5.2vh);font-weight:680;letter-spacing:-.025em}
 .card-label>span:last-child{font-size:.76em;transition:transform 150ms var(--snap)}
 button:enabled:hover .card-label>span:last-child{transform:translate(3px,-3px)}
@@ -67,8 +66,8 @@ button:enabled:hover .card-label>span:last-child{transform:translate(3px,-3px)}
 .show #archive{visibility:hidden}
 #checking{animation:appear 180ms var(--snap);pointer-events:none}
 #photo:has(#checking:not([hidden])) :is(#archive,#drawer){visibility:hidden;transition:none}
-#photo:has(#checking:not([hidden])) img{opacity:.32}
-#photo #checking{position:absolute;inset:0;display:grid;place-items:center;color:var(--paper)}
+#photo:has(#checking:not([hidden])) .art{opacity:.32}
+#photo #checking{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink)}
 .check-copy{width:32vw}
 #checking .card-label{display:block;width:auto;border:0;white-space:nowrap}
 #checkLine{height:2px;background:var(--thin);overflow:hidden}
@@ -89,7 +88,6 @@ button:enabled:hover .card-label>span:last-child{transform:translate(3px,-3px)}
 #board #checkStep{font-size:15px;margin-top:6px}
 #board #checkCount{margin-top:4px;min-height:0}
 @media(max-width:670px){
-  #photo #archive{background:#16161455}
   .card-label{width:62vw;font-size:min(8vw,6vh)}
   #photo:has(#checking:not([hidden])){min-height:212px}
   .check-copy{width:80vw}
@@ -125,8 +123,6 @@ nav button[aria-pressed=true],nav button:hover{opacity:1;border-color:currentCol
 #plot{min-height:170px;display:flex;align-items:center;justify-content:center;margin:10px 0 14px}
 #plot svg{display:block;width:100%;overflow:visible}
 #plot text{fill:currentColor;font-size:13px}
-#plot .thread{stroke:currentColor;fill:none;stroke-width:1.3;stroke-linecap:round;animation:draw 235ms var(--snap) both}
-#plot .axis{stroke:currentColor;opacity:.42}
 #plot>*{animation:appear 180ms var(--snap)}
 .rings{display:flex;align-items:center;gap:7vw;padding:12px 0;width:78%}
 #plot .wheel{width:min(22vw,215px);flex-shrink:0}
@@ -136,6 +132,7 @@ nav button[aria-pressed=true],nav button:hover{opacity:1;border-color:currentCol
 .key b{font:inherit}
 .row{width:calc(100% + 24px);margin-inline:-12px;border-radius:8px;display:grid;grid-template-columns:10% minmax(0,1fr) 15% 11% 22% 3%;align-items:center;gap:0;line-height:1.24;padding:13px 12px;font-size:clamp(15px,1.32vw,21px)}
 .row span{padding-right:10px;overflow-wrap:anywhere}
+.row small{display:block;font-size:14px;opacity:.65;margin-top:3px}
 .heading{font-size:13px;color:var(--soft);padding-block:9px}
 .heading span:first-child::first-letter{text-transform:uppercase}
 button.row{text-align:left}
@@ -147,9 +144,6 @@ button.row:hover span:last-child{opacity:1;transform:translate(2px,-2px)}
 button.row span:last-child{text-align:right;padding:0;line-height:1}
 button.row :is(span:first-child,span:nth-child(3),span:nth-child(4)){font-size:clamp(12px,1vw,16px);color:var(--soft)}
 
-.moment{transition:background-color .12s}
-.moment:hover{background-color:rgb(var(--tint)/.035)}
-.moment:focus-visible{outline-offset:-3px}
 @media(max-width:670px){
   .row span:nth-child(2){padding-right:7px}
 }
@@ -163,33 +157,13 @@ main.leaving{position:fixed;top:0;left:0;width:100%;height:100%;z-index:3;pointe
 @keyframes lift{to{transform:translateY(-118%)}}
 @keyframes exit{60%{opacity:1}to{opacity:0}}
 @keyframes arrive{from{transform:translateY(94%);opacity:.2}}
-@keyframes land{from{transform:scale(1.025)}}
-@keyframes draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
 @keyframes appear{from{opacity:0;transform:translateY(5px)}}
 @media(max-width:900px){.left{padding:28px 3.2vw}.choose{font-size:18px}.row{grid-template-columns:10% minmax(0,1fr) 16% 11% 22% 3%}.rings{width:90%}}
-@media(max-width:670px){#start{display:flex;flex-direction:column}#photo{order:-1;height:24vh}#photo img{object-position:center 25%}.left{padding:22px 6vw;flex:1}.choose{font-size:19px;min-height:64px}h1{font-size:12vw}.headline{display:block}#meta{text-align:left;margin-top:14px}#mode,#legend{display:none}#board header .brand{margin-right:auto}.row{grid-template-columns:16% minmax(0,1fr) 32% 5%;font-size:14px}.row span:nth-child(3),.row span:nth-child(4){display:none}.heading span{font-size:12px;padding-right:0}.rings{display:block}#plot .wheel{width:55vw;margin:auto}#plot{min-height:120px}#plot text{font-size:19px}}
+@media(max-width:670px){#start{display:flex;flex-direction:column}#photo{order:-1;height:24vh}.left{padding:22px 6vw;flex:1}.choose{font-size:19px;min-height:64px}h1{font-size:12vw}.headline{display:block}#meta{text-align:left;margin-top:14px}#mode,#legend{display:none}#board header .brand{margin-right:auto}.row{grid-template-columns:16% minmax(0,1fr) 32% 5%;font-size:14px}.row span:nth-child(3),.row span:nth-child(4){display:none}.heading span{font-size:12px;padding-right:0}.rings{display:block}#plot .wheel{width:55vw;margin:auto}#plot{min-height:120px}#plot text{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .intro p{max-width:none;text-wrap:balance}
-#photo img{object-position:48% 50%}
 @media(min-width:671px) and (max-width:900px){.choose{font-size:clamp(16px,2.4vw,20px)}}
-#plot.timeline{background:var(--paper);color:var(--ink);margin:0 -4.1vw;border-block:1px solid var(--line);display:block;min-height:0}
-#plot.timeline p{padding:60px 4.1vw}
-.rail{display:flex;position:relative;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-color:#99978e var(--gap);scrollbar-width:thin;padding:0 2.2vw;scroll-padding:2.2vw;mask:linear-gradient(90deg,transparent,#000 2.2vw)}
-.rail:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
-.rail::-webkit-scrollbar{height:6px}
-.rail::-webkit-scrollbar-thumb{background:#aaa79d;border-radius:4px}
-.rail::before{content:'';flex:0 0 max(0px,calc(50% + 111px - var(--tracks-width)))}
-.moment{flex:0 0 222px}
-.today{flex:0 0 max(0px,calc(50% - 111px));position:relative;--axis:196px;pointer-events:none}
-.both .today{--axis:158px}
-.today::before{content:'';position:absolute;left:0;right:2vw;top:calc(var(--axis) - 1px);border-top:1.5px solid var(--ink)}
-.today::after{content:'';position:absolute;right:2vw;top:var(--axis);width:8px;height:8px;border-radius:50%;background:var(--red);transform:translate(50%,-50%)}
-.today small{position:absolute;top:17px;right:2vw;color:var(--soft)}
-#plot .moment svg{width:100%;height:230px;display:block;overflow:visible}
-#plot .moment .day,#plot .moment .length{font-size:12px;fill:var(--soft)}
-#plot .moment .take{font-size:18px}
-#plot .moment.latest,#plot .latest .day,#plot .latest .length{color:var(--red);fill:var(--red)}
-#plot .moment .thread{stroke-width:1.55}
+#plot.timeline{min-height:0;margin-top:0}
 #board.dark header{background:var(--ink);border-bottom:1px solid var(--thin)}
 body.red.dark,#board.dark{background:var(--ink);color:var(--paper);--thin:#494944}
 .dark #total,.dark .row span:first-child,.dark nav button[aria-pressed=true],.dark .key b{color:#ff563b}
@@ -197,11 +171,6 @@ body.red.dark,#board.dark{background:var(--ink);color:var(--paper);--thin:#49494
 .dark #plot .wheel text:first-of-type{fill:#ff563b}
 .dark #plot .wheel text:last-of-type{font-size:18px}
 .dark #message{background:var(--paper);color:var(--ink)}
-#plot .moment svg{height:226px;width:222px;margin:auto}
-#plot .rail.both .moment svg{height:296px}
-.moment{background:linear-gradient(to bottom,transparent 195px,var(--ink) 195px,var(--ink) 196.5px,transparent 196.5px)}
-.rail.both .moment{background:linear-gradient(to bottom,transparent 157px,var(--ink) 157px,var(--ink) 158.5px,transparent 158.5px)}
-/* Keep the overview shallow and reserve the full curves for the selected take. */
 #board:not(.dark) .headline{padding-block:clamp(22px,3.6vh,44px) clamp(8px,1.2vh,16px)}
 /* One view alone needs no tab. */
 nav:has(#types[hidden]) #time{display:none}
@@ -209,25 +178,11 @@ nav:has(#types[hidden]) #time{display:none}
 #board:not(.dark) #legend{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right}
 #board:not(.dark) nav button{flex-shrink:0}
 #board:not(.dark) .row .review-status{justify-self:start;background:var(--red);color:var(--paper);font-size:.84em;border-radius:2em;padding:.12em .7em}
-#plot .shallow .moment svg{height:140px}
-#plot .shallow.both .moment svg{height:210px}
-.rail.shallow .moment{background-image:linear-gradient(to bottom,transparent 120px,var(--ink) 120px,var(--ink) 121.5px,transparent 121.5px)}
-.shallow .today{--axis:121px}
-.today span{position:absolute;right:2vw;top:calc(var(--axis) - 2em);font-size:13px;color:var(--red)}
-.rail.compact::before,.rail.shallow:not(:has(.today))::before{flex-basis:0}
-.rail.compact .moment{flex:1 1 222px;min-width:190px}
-#plot .rail.compact .moment svg{width:100%;max-width:244px}
-.rail.compact .today{flex-basis:118px}
 
-.rail.shallow .moment:hover,.period:focus-visible{color:var(--red)}
-.range-nav{display:flex;align-items:center;justify-content:space-between;padding:10px 4.1vw;border-bottom:1px solid var(--line);gap:10px}
-.range-nav button{color:var(--red);text-align:left}
-.range-nav button:hover{text-decoration:underline;text-underline-offset:4px}
-.range-nav span{text-align:right;color:var(--soft)}
-#photo{background:var(--ink)}
-#photo img{transition:opacity 170ms ease-out}
-#photo.show img{opacity:.055}
-#drawer{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;visibility:hidden;opacity:0;color:var(--paper);padding:clamp(22px,3.8vh,64px) 3.8vw;transition:opacity 155ms ease-out,visibility 0s 160ms}
+#photo{background:var(--tone);transition:background 170ms ease-out}
+#photo.show{background:none}
+#photo.show .art{opacity:0}
+#drawer{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;visibility:hidden;opacity:0;color:var(--ink);padding:clamp(22px,3.8vh,64px) 3.8vw;transition:opacity 155ms ease-out,visibility 0s 160ms}
 .show #drawer{visibility:visible;opacity:1;transition-delay:0s}
 .drawer-head,.project-name,.facts{display:flex;align-items:center;justify-content:space-between}
 .drawer-head{height:clamp(23px,2.4vw,36px)}
@@ -235,14 +190,11 @@ nav:has(#types[hidden]) #time{display:none}
 h2{font-size:clamp(38px,4.8vw,88px);font-weight:700;line-height:1.12;letter-spacing:-.04em;overflow:hidden;padding:.15em .05em .26em;margin:8vh -.05em 5vh}
 .show h2,.show #projects{animation:appear 180ms var(--snap)}
 #addProject{padding:4vh 0;scroll-snap-align:end}
-#addProject button{background:var(--paper);color:var(--ink)}
-#addProject button:hover{color:var(--paper)}
 #projectList:not(:has(.project-entry))+#addProject{display:none}
-/* The welcome half is for the first project and for New project. Otherwise the list has the page to itself. */
-#start:has(.project-entry) .show #close{display:none}
+/* An open list has the page to itself. */
 #start:has(.project-entry):has(.show) .left{visibility:hidden}
-#start:has(.project-entry):has(.show) #projectUndo{visibility:visible;position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:3vh;background:var(--paper);color:var(--ink);padding:14px 18px;white-space:nowrap}
-@media(max-width:670px){#projectUndo{position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:3vh;background:var(--paper);color:var(--ink);padding:14px 18px;white-space:nowrap}}
+#start:has(.project-entry):has(.show) #projectUndo{visibility:visible;position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:3vh;background:var(--ink);color:var(--paper);padding:14px 18px;white-space:nowrap}
+@media(max-width:670px){#projectUndo{position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:3vh;background:var(--ink);color:var(--paper);padding:14px 18px;white-space:nowrap}}
 .project-entry{position:relative;display:grid;align-content:center;padding:18px 0;min-height:calc(2 * var(--question-height))}
 .project{display:block;width:100%;min-width:0;text-align:left}
 .project::after{content:'';position:absolute;inset:0 -14px;border-radius:8px;transition:background .12s}
@@ -271,7 +223,6 @@ h2{font-size:clamp(38px,4.8vw,88px);font-weight:700;line-height:1.12;letter-spac
   .left{grid-column:1}
   #photo{grid-column:2}
   #start:has(.project-entry) #photo.show{grid-column:1/-1}
-  #photo img{inset:0}
   #drawer{grid-column:1;position:relative;scroll-snap-type:y proximity;scroll-padding-top:var(--snap-top,0px)}
   .left header,.drawer-head{grid-row:1}
   .intro,#drawer h2{grid-row:3}
@@ -295,7 +246,7 @@ body:has(#board.single){overflow:hidden}
 #episode h2{font-weight:700}
 #episode h2{overflow:visible}
 #episode .quiet{color:var(--soft)}
-#episodeTitle{font-size:clamp(32px,3.7vw,62px);line-height:1.02;text-wrap:balance;padding-bottom:.04em!important}
+#episodeTitle{font-size:clamp(24px,2.1vw,34px);line-height:1.12;text-wrap:balance;padding-bottom:.04em!important}
 #episode nav{margin-left:auto;border:0;gap:10px;white-space:nowrap;padding:0}
 #episode nav button{font-size:15px;padding:0;margin:0;border:0;opacity:1}
 #episode nav button:hover{opacity:.7}
@@ -307,7 +258,8 @@ body:has(#board.single){overflow:hidden}
 #episodeContent>#stage{min-height:auto}
 #facts,#files,#heads,#lanes{overflow:auto;scrollbar-width:thin;scrollbar-color:#99978e transparent}
 #episodeContent::before,#episodeContent::after{content:'';grid-row:1/-1;width:1px;background:var(--line);pointer-events:none}
-#episodeContent::before{grid-column:1;justify-self:end;margin-right:-20px}
+/* It ends at the line across: below it, files and lanes belong together. */
+#episodeContent::before{grid-column:1;grid-row:1/3;justify-self:end;margin:0 -20px -20px 0}
 #episodeContent::after{grid-column:3;margin-left:-20px}
 /* Everything below this line belongs to the tracks: their files on the left, the lanes next to them. 20px on every side, like the upright lines. */
 #heads{margin-top:21px}
@@ -343,6 +295,8 @@ button.related b{text-decoration:underline;text-decoration-color:var(--soft);tex
 button.file:hover{background:rgb(var(--tint)/.1)}
 .file[aria-current]{background:rgb(var(--tint)/.14)}
 #stage{display:flex;flex-direction:column;gap:16px}
+#episodeFile{font-size:14px;margin-top:-12px}
+#episodeFile:empty{display:none}
 #story{font-size:14px;line-height:1.5;text-wrap:pretty}
 #story p:first-child{font-size:clamp(16px,1.32vw,21px);line-height:1.3;margin-bottom:7px}
 #story p+p{color:var(--soft)}
@@ -381,14 +335,16 @@ button.file:hover{background:rgb(var(--tint)/.1)}
 .track-body::after{content:'';position:absolute;top:0;bottom:0;left:calc(var(--now)*100%);width:1px;background:var(--red);pointer-events:none}
 .clip{position:absolute;inset:0}
 .clip .envelope{height:100%;margin-block:0}
-.track:not(.script){background:none}
+.track:not(.script){position:relative;overflow:visible;background:none}
 .track:not(.script) .track-body{background:none}
 .region{position:absolute;inset-block:0;border-radius:6px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat,rgb(var(--tint)/.05)}
 .track.active .region{background-color:var(--raised);border:1px solid var(--ink)}
 .track.active .clip{color:var(--wave)}
 /* Tracks recorded together sit in one frame. A click chooses all of them, the frame is red and filled while they play. The shown one has the darker waveform. */
 /* Its line runs outside the tracks, like the one of the waveform above, so all boxes share the same edges. */
-#lanes{padding:0 2px 2px;margin:21px -2px -2px;isolation:isolate}
+/* On the left it reaches over the gap, for the dashed lines from each file to its waveform. */
+#lanes{padding:0 2px 2px 40px;margin:21px -2px -2px -40px;isolation:isolate}
+.lead{position:absolute;top:50%;left:-40px;width:calc(40px + clamp(0%,(var(--from) + var(--shift))*100%,100%));height:1px;background:repeating-linear-gradient(90deg,var(--rest) 0 4px,transparent 4px 8px);pointer-events:none}
 .partner{position:relative;overflow:visible}
 .partner::before{content:'';position:absolute;inset:0 -1px -5px;border:solid var(--line);border-width:0 1px;background:var(--raised);pointer-events:none;z-index:-1}
 .partner.group:not(.first)::before{top:-22px}
@@ -437,14 +393,15 @@ button.script-name:hover{color:var(--red)!important}
 .line-head .time{display:inline;color:var(--soft);margin-left:4px}
 .line:hover{background:rgb(var(--tint)/.035)}
 .line[aria-current]{background:rgb(var(--tint)/.09)}
-#crumb{display:flex;gap:20px;min-width:0;white-space:nowrap}
+#crumb{flex:1;display:flex;gap:20px;min-width:0;white-space:nowrap}
+#fileReset{margin-left:auto}
 #all{position:relative;display:flex;gap:4px;min-width:0}
 #all b{overflow:hidden;text-overflow:ellipsis;padding-bottom:5px;margin-bottom:-5px}
-/* The project name starts on the line of the title below, its arrow hangs in the gap between the columns. */
+/* The way back starts at the left upright line, Switch project ends at the right one. */
 @media(min-width:1001px){
   #board #episode header{display:grid;grid-template-columns:var(--left) minmax(0,53fr) var(--right);gap:0 40px}
   #episode header .brand{justify-self:start;margin:0}
-  #all span{position:absolute;right:100%;padding-right:4px}
+  #crumb{margin:0 -20px}
 }
 /* In a low window the facts and other takes scroll, so that the related files stay in view. */
 @media(min-width:1001px) and (max-height:860px){#heads{contain:size}#stage{gap:8px}#wave{flex-basis:96px}#wave .envelope{margin:2px 0}#episodeContent{grid-template-rows:fit-content(30%) minmax(0,1fr) auto}}
@@ -462,8 +419,10 @@ button.script-name:hover{color:var(--red)!important}
   #board header{flex-wrap:wrap;gap:4px 14px;padding-block:12px}
   #episode header{flex-shrink:0}
   #crumb{order:1;flex-basis:100%;flex-wrap:wrap;gap:4px 14px}
+  #fileReset{margin-left:0}
   #episodeContent hr{grid-area:heads}
-  #lanes{margin-top:0}
+  #lanes{margin:0 -2px -2px;padding-left:2px}
+  .lead{display:none}
   .track-head{display:block}
   #episodeContent{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "heads" "lanes" "transcript" "facts" "files"}
   .lines{flex:none;max-height:60vh}

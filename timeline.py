@@ -62,6 +62,7 @@ def html(archive: dict, plan=()) -> str:
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "macos/web/schibstedgrotesk.ttf")  # as in the app
 CATEGORIES = {
     "interview": ("#FF563B", "Interview", "Interview"),
+    "podcast": ("#D9A441", "Podcast", "Podcast"),
     "studio": ("#DAD5C8", "Studio", "Studio"),
     "ambience": ("#8E8B83", "Atmo", "Ambience"),
     "field": ("#E4D9BD", "Reportage", "Field"),
@@ -149,7 +150,7 @@ $('total').textContent=`${S.length} sessions · ${S.reduce((a,s)=>a+s.tracks.len
 const DAYS=[...new Set([...S.filter(s=>s.at).map(s=>s.at.slice(0,10)),...P.map(e=>e.at)])].sort();
 const STOP=new Set(/*STOP*/[]),norm=t=>(' '+t).toLowerCase().replace(/[^\p{L}\p{N}_]+/gu,' ');
 const hit=(s,w)=>w.every(x=>s.tracks.some(t=>norm(t.name+' '+(t.tags||'')+' '+(t.script||'')+' '+t.text).includes(' '+x)));
-const KIND={interview:'Interview',studio:'Studio',field:'Field',ambience:'Atmo',memo:'Memo',other:'Recording'};
+const KIND={interview:'Interview',podcast:'Podcast',studio:'Studio',field:'Field',ambience:'Atmo',memo:'Memo',other:'Recording'};
 const dur=s=>s.duration_s>=3600?(s.duration_s/3600).toFixed(1)+' h':Math.max(1,Math.round(s.duration_s/60))+' min';
 const MONTH='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),day=d=>`${d.slice(8,10)} ${MONTH[d.slice(5,7)-1]} ${d.slice(0,4)}`;
 const DW=222,PL=78,LATEST=S.filter(s=>s.at).at(-1),STEP={recording:'recording planned',script:'script due',cut:'final cut due',release:'release'};

@@ -61,6 +61,34 @@ def test_purpose_only_claims_what_is_known():
     assert say("Track 1.wav", studio, []) == "Recording. Not assigned to an episode yet."
 
 
+def test_hosts_of_a_show_are_no_interview(tmp_path):
+    """Indexed as an interview before a show was told apart: three mics, two hosts read, the title names the script."""
+    import snapshot
+    archive, folder = {}, tmp_path / "episode"
+    folder.mkdir()
+    for n in (1, 2, 3):
+        path, script = f"/r/Mic_{n}.wav", "Harbour Pt 2" if n < 3 else None
+        archive[path] = {"recording_id": str(n), "session": "s", "episode_dir": str(folder), "kind": "interview", "source": "studio",
+                         "script": script, "transcript": "Hello there."}
+        (folder / f"avmapper_report (Mic_{n}).json").write_text(json.dumps({
+            "file": f"Mic_{n}.wav", "recording_id": str(n), "original": path, "content": "speech", "script": script,
+            "reason": {"code": "spoken"} if script else {"code": "no_match"}, "session": {"kind": "multitrack_interview"}}))
+    (tmp_path / "archive_index.json").write_text(json.dumps(archive))
+    for path in archive:  # the third mic as well
+        assert recording.detail(recording.ident(path), [str(tmp_path)])["about"] == ["Podcast with 2 hosts."]
+    assert {t["kind"] for t in snapshot.saved(tmp_path)["timeline"]} == {"Podcast"}
+    for n in (1, 2):  # nothing was read aloud: the script only fits by name
+        file = folder / f"avmapper_report (Mic_{n}).json"
+        file.write_text(json.dumps({**json.loads(file.read_text()), "reason": {"code": "file_name"}}))
+    assert recording.detail(recording.ident(path), [str(tmp_path)])["about"] == ["Interview."]
+    for n in (1, 2, 3):  # no script at all and nothing else that says interview
+        file = folder / f"avmapper_report (Mic_{n}).json"
+        file.write_text(json.dumps({**json.loads(file.read_text()), "script": None, "source_type": "studio"}))
+        archive[f"/r/Mic_{n}.wav"]["script"] = None
+    (tmp_path / "archive_index.json").write_text(json.dumps(archive))
+    assert recording.detail(recording.ident(path), [str(tmp_path)])["about"] == ["Recording. Not assigned to an episode yet."]
+
+
 def test_script_line_names_what_is_missing():
     import editorial
     body = [" ".join(f"{part}{i}" for i in range(20)) for part in ("start", "middle", "end")]
@@ -73,6 +101,8 @@ def test_script_line_names_what_is_missing():
     assert line(body[0], body[2]) == "67% of script: S02E05 Ferry\nMissing: “middle0 middle1 middle2 middle3 middle4 …”"
     assert line(*body[:2]) == "67% of script: S02E05 Ferry\nEnded after “… middle15 middle16 middle17 middle18 middle19”"
     assert line("something else") == ""
+    body[1] = "„" + body[1] + "“"  # a passage that is a quotation itself
+    assert line(body[0], body[2]).endswith("Missing: “middle0 middle1 middle2 middle3 middle4 …”")
 
 
 def test_red_passages_are_deviations_not_misheard_words():
@@ -229,6 +259,23 @@ def test_list_names_sessions_by_script_and_checks_only_what_was_recorded():
     assert rows[0]["status"] == "Documents only"  # nothing recorded yet, so no version to check
 
 
+def test_the_title_in_the_script_heads_the_recording_and_the_file_name_stays_below(tmp_path):
+    import hashlib
+    import snapshot
+    names = ["Show – Harbour Pt 1", "Show – Harbour Pt 2", "Show – Dunes"]
+    (tmp_path / "document_texts").mkdir()  # the first script is from an index without titles
+    saved = tmp_path / "document_texts" / (hashlib.sha256(b"one").hexdigest() + ".json")
+    saved.write_text(json.dumps({"text": "Show\nTitel:\nEbb or flow?\nIntro"}))
+    documents = [{"kind": "script", "name": f"scripts/{n}.txt", **d} for n, d in
+                 zip(names, ({"id": "one"}, {"title": "High water"}, {"title": ""}))]
+    titles = snapshot.script_titles(tmp_path, documents)
+    track = {"session": "s", "recorded_at": "2026-03-05T10:00:00", "duration_s": 60}
+    tracks = {"/r/a.wav": dict(track, script=names[0], also=names[1]), "/r/b.wav": dict(track, session="t", script=names[2])}
+    rows = snapshot.summary("P", tracks, [d["name"] for d in documents], {}, {}, 0, True, titles=titles)["rows"]
+    assert {(r["name"], r["file"]) for r in rows} == {
+        ("Ebb or flow? + High water", f"{names[0]} + {names[1]}"), (names[2], "")}
+
+
 def test_a_second_script_in_one_recording_is_named_and_listed(tmp_path):
     import snapshot
     cache, folder, line = tmp_path / ".cache", tmp_path / "edit", "{0} one {0} two {0} three {0} four {0} five {0} six"
@@ -281,6 +328,29 @@ def test_related_files_are_listed_and_open(tmp_path):
     assert (sea["documents"], sea["papers"], sea["plans"]) == (["S1E2 Sea.docx", "S1E2 Sea draft.docx"], ["S1E2 Notes.pdf"], ["Plan.xlsx"])
     assert sea["links"] == {n: "file:" + n for n in names[:4]}
     assert land["links"] == {}  # the file is gone, so there is nothing to open
+
+
+def test_google_documents_open_under_their_own_name(tmp_path):
+    import snapshot
+    (tmp_path / "archive_index.json").write_text(json.dumps({"/r/a.wav": {"script": "S1E2 Sea"}, "/r/b.wav": {"script": "Land.txt"}}))
+    (tmp_path / "project_index.json").write_text(json.dumps({"documents": [
+        {"name": "Scripts/S1E2 Sea.txt", "kind": "script", "id": "id-0123456789"},
+        {"name": "Scripts/Land.txt", "kind": "script", "id": "id-9876543210"}]}))  # uploaded as a text file
+    sea, land = snapshot.saved(tmp_path)["rows"]
+    assert (sea["documents"], sea["links"]) == (["S1E2 Sea"], {"S1E2 Sea": "id-0123456789"})
+    assert land["links"] == {"Land.txt": "id-9876543210"}
+    assert [snapshot.pretty(n) for n in ("Dr. No and the sea", "Dr. No.txt")] == ["Dr. No and the sea", "Dr. No"]
+
+
+def test_an_exact_copy_is_the_same_recording(tmp_path):
+    import snapshot
+    track = {"duration_s": 60, "transcript": "We start with the harbour.", "score": 4, "recorded_at": "2026-03-05T10:00:00"}
+    (tmp_path / "archive_index.json").write_text(json.dumps({
+        "/r/Voice#04.wav": track, "/r/Voice#04 Kopie.wav": track, "/r/Voice#05.wav": track,
+        "/r/Voice#05 copy.wav": dict(track, score=5), "/r/Voice#06 Kopie.wav": track}))  # one edited, one without an original
+    data = snapshot.saved(tmp_path)
+    assert sorted(t["name"] for t in data["timeline"]) == ["Voice#04.wav", "Voice#05 copy.wav", "Voice#05.wav", "Voice#06 Kopie.wav"]
+    assert data["tracks"] == 4
 
 
 def test_cut_deadline_and_document_links(tmp_path):

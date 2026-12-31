@@ -5,7 +5,7 @@ try {
 for(const [width,height] of [[1500,917],[1200,780],[710,580],[390,810]]){
 const page=await browser.newPage({viewport:{width,height},offline:true,reducedMotion:width===710?'reduce':'no-preference'});
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack)});
-page.setDefaultTimeout(2500);await page.goto(pathToFileURL(path.resolve('web/index.html')).href);
+page.setDefaultTimeout(2500);await page.clock.setFixedTime(new Date('2026-12-21T13:15:00'));await page.goto(pathToFileURL(path.resolve('web/index.html')).href);
 await page.evaluate(()=>document.fonts.ready);
 await page.evaluate(()=>{
  const sample={title:'North & South',stamp:'21 Dec 2026 · 13:15',tracks:8,docs:7,indexed:true,unknown:0,
@@ -18,6 +18,7 @@ await page.evaluate(()=>{
  sample.timeline.forEach((t,i)=>{t.id=String(i).padStart(16,'0')});
  sample.rows[5].note='Another version continues here. Check whether a second part is planned.';
  sample.rows[5].links={'A longer version of the script with additional paragraphs and a sign-off.txt':'SampleScript123'};
+ sample.rows[5].file="Second attempt Pt 2 + Second attempt Pt 1";
  sample.rows[5].script='A longer version of the script with additional paragraphs and a sign-off.txt';
  const catalog={key:'1',title:sample.title,episodes:7,checks:2,tracks:8,stamp:sample.stamp,indexed:true};
  const titles=['Sound Atlas','Daybreak','At the harbour','Listening Room','Frequency','Deep Water','East & West','Night Shift'];
@@ -25,6 +26,7 @@ await page.evaluate(()=>{
  let removed;
  let picked=false;
  window.webkit={messageHandlers:{av:{postMessage(a){
+   window.sent=a;
    if(a==='docs'||a==='audio'){picked=true;window.accept('picked',{field:a,value:'Sample folder'})}
    else if(a==='drive:SampleFolder123'){picked=true;window.accept('picked',{field:'docs',value:'Google Drive · …der123'})}
    else if(a==='scan')picked?window.accept('error','No audio found.'):window.accept('folderNeeded',true);
@@ -50,6 +52,25 @@ async function shot(name){
  await page.waitForTimeout(300);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'layout overflow '+name+width);
  await page.screenshot({path:'checks/'+name+width+'.png',fullPage:true});
+}
+const shelf=page.locator('#shelf');
+await shot('shelf');
+// Every card says what a click does, grows into its own menu and comes back.
+for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your notes.In one place.'],['audiomap','Your audio.Sorted.']]){
+  const card=page.locator('.card[data-module='+name+']');
+  await card.hover();await page.waitForTimeout(250);
+  assert.equal(await card.locator('.card-label').evaluate(l=>getComputedStyle(l).opacity),'1');
+  await card.click();await shelf.waitFor({state:'hidden'});
+  assert.equal(await page.locator('.intro h1').textContent(),title);
+  assert.equal(await page.locator('#startHome').textContent(),name);
+  if(name==='audiomap')break;
+  await shot('menu-'+name);
+  await page.locator('#scan').click();
+  if(name==='redline')assert.equal(await page.locator('#message').textContent(),'redline is not ready yet.');
+  else assert.equal(await page.evaluate(()=>window.sent),'papercut');
+  assert(await page.locator('#folderHint').isHidden(),'other modules never start a scan here');
+  await page.locator('#startHome').click();await page.locator('#start').waitFor({state:'hidden'});
+  assert(await shelf.isVisible());
 }
 await shot('start');
 assert.equal(await page.locator('#docs svg,#audio svg').count(),0);
@@ -86,10 +107,8 @@ assert(await page.locator('#driveError').isHidden());
 const photo=await page.locator('#photo').boundingBox();
 await page.mouse.click(photo.x+photo.width*.75,photo.y+photo.height*.33);
 await page.locator('#drawer').waitFor({state:'visible'});
-assert(await page.locator('#close').isHidden());
+assert(await page.locator('#close').isVisible());
 assert(await page.locator('#docs').isHidden());
-await page.keyboard.press('Escape');
-assert(await page.locator('#drawer').isVisible());
 await page.locator('#addProject button').click();
 await page.locator('#drawer').waitFor({state:'hidden'});
 await page.locator('#docs').focus();await page.keyboard.press('Enter');
@@ -165,7 +184,7 @@ const end=await page.locator('.project-entry').last().boundingBox();
 assert(end.y>=0&&end.y+end.height<=height+1,'last project reachable');
 await drawer.evaluate(d=>d.scrollTop=d.scrollHeight);await shot('add');
 await newProject.click();assert(await page.locator('.intro').isVisible());
-await page.locator('#startHome').click();assert(await drawer.isVisible());
+await page.locator('#archive').click();assert(await drawer.isVisible());
 const all=await page.evaluate(()=>{
   const kept=[...document.querySelector('#projectList').childNodes],seen=[];
   for(const n of [1,0]){
@@ -214,9 +233,23 @@ assert(await page.locator('#board #checking').isVisible());
 await page.evaluate(()=>window.accept('error','Folder unavailable.'));
 assert(await page.locator('#checking').isHidden());
 await page.evaluate(()=>window.accept('error',''));
-const latest=await page.locator('.moment.latest').boundingBox();
-assert(Math.abs(latest.x+latest.width/2-width/2)<2,'latest position '+JSON.stringify(latest));
-assert(await page.locator('.today').isVisible());
+// The calendar opens at the latest day, the list beside it is that day's.
+const dots=page.locator('.sheets button');
+assert.equal(await dots.count(),8);
+assert.equal(await page.locator('.sheets .today').count(),1);
+assert.equal(await page.locator('.calendar .day h3').textContent(),'28 Nov 2026Latest');
+const [inside,frame]=[await dots.last().boundingBox(),await page.locator('.sheets').boundingBox()];
+assert(inside.x>=frame.x&&inside.x+inside.width<=frame.x+frame.width,'latest day in view');
+assert(await page.locator('.sheets').evaluate(s=>s.scrollWidth-s.clientWidth<200&&(s.scrollWidth>s.clientWidth||s.lastChild.getBoundingClientRect().right+228>s.getBoundingClientRect().right)),'months fill the card');
+await dots.nth(4).hover();
+await page.locator('.calendar .day h3').getByText('22 Nov 2026').waitFor();
+assert.equal(await page.locator('.episode-row:not(.dim)').count(),1);
+await shot('day');
+await page.mouse.move(2,2);
+assert.equal(await page.locator('.dim').count(),0);
+await page.locator('.day-list button').click();
+await page.locator('#heads [aria-current]').getByText('Take 1.wav').waitFor();
+await page.keyboard.press('Escape');
 await page.locator('.episode-row').nth(4).click();
 await page.locator('#heads [aria-current]').getByText('Take 2.wav').waitFor();
 await page.keyboard.press('Escape');
@@ -237,6 +270,14 @@ if(width>670){
   if(width>1000)assert.equal(new Set(edges).size,1,'flush '+edges);
   const top=s=>page.locator(s).evaluate(n=>n.getBoundingClientRect().top);
   assert(await top('#episodeContent hr')<=await top('#heads')&&await top('#episodeContent hr')<=await top('#lanes'),'guide line above files and tracks');
+  const box=s=>page.locator(s).first().evaluate(n=>{const b=n.getBoundingClientRect();return [b.left,b.right,b.top+b.height/2].map(Math.round)});
+  const [file,lead,region]=[await box('#heads .file.head'),await box('#lanes .lead'),await box('#lanes .region')];
+  const off=[lead[0]-file[1],lead[1]-region[0],lead[2]-file[2]];
+  assert(off.every(d=>Math.abs(d)<=1),'dashed line from the file to its waveform '+off);
+  if(width>1000){
+    const crumb=await box('#crumb'),stage=await box('#stage');
+    assert.deepEqual([crumb[0],crumb[1],(await box('#fileReset'))[1]],[stage[0]-20,stage[1]+20,stage[1]+20],'header ends at the upright lines');
+  }
   assert.equal(tops[0].length,1);
   assert.deepEqual(tops[0],tops[1],'files level with their lanes');
 }
@@ -346,20 +387,14 @@ assert.equal(await glide(),stopped);
 await page.evaluate(()=>window.accept('playback',{id:'0000000000000005',playing:true,time:2}));
 await page.keyboard.press('Escape');
 await page.waitForTimeout(240);
-const rail=page.locator('.rail');
-const pos=await rail.evaluate(r=>[r.scrollLeft,r.clientWidth,r.scrollWidth]);
-assert(pos[0]>0 && pos[2]>pos[1] && Math.abs(pos[1]-width)<2,JSON.stringify(pos));
-await rail.focus();await page.keyboard.press('ArrowLeft');
-await page.waitForFunction(x=>document.querySelector('.rail').scrollLeft<x,pos[0]);
-const moments=rail.locator('.moment');
-await moments.nth(6).click();
+await dots.nth(5).focus();await page.keyboard.press('ArrowRight');
+assert.equal(await page.locator('.calendar .day h3').textContent(),'25 Nov 2026');
+await dots.nth(6).click();
 await shot('episode');
 assert.equal(await page.locator('#episodeTitle').textContent(),'Second attempt');
 if(width>1000){
   const columns=await page.evaluate(()=>['facts','stage','transcript'].map(id=>document.getElementById(id).getBoundingClientRect().left));
   assert(columns[0]<columns[1]&&columns[1]<columns[2],'three columns '+columns);
-  const name=await page.locator('#all b').evaluate(b=>b.getBoundingClientRect().left);
-  assert(Math.abs(name-columns[1])<1,'project name above the title '+name+' '+columns[1]);
 }
 assert.equal(await page.locator('#files .file,#heads .file').count(),2);
 assert.match(await page.locator('#facts dl').textContent(),/^Length(\d+:)?\d\d:\d\dQuality/);
@@ -378,7 +413,7 @@ await page.keyboard.press('ArrowRight');
 await page.keyboard.press('ArrowRight');
 assert.equal(await page.locator('#episodeTitle').textContent(),'On the coast');
 await page.keyboard.press('Escape');
-await moments.nth(4).click();
+await dots.nth(4).click();
 assert.equal(await active.textContent(),'Take 1.wav');
 assert.deepEqual(await page.locator('#heads .state').allTextContents(),['Take 1 · 00:30:00','Take 2 · 00:20:50']);
 await page.locator('#lanes .track-body').nth(1).click();
@@ -487,10 +522,10 @@ assert.equal(await page.locator('#all b').textContent(),'North & South');
 await page.locator('#all').click();
 assert(await page.locator('#listing').isVisible());
 await page.waitForTimeout(230);
-assert.equal(await page.locator('.moment:focus').count(),1);
+assert.equal(await page.locator('.sheets button:focus').count(),1);
 await page.keyboard.press('Enter');assert(await page.locator('#episode').isVisible());
 await page.keyboard.press('Escape');assert(await page.locator('#episode').isHidden());
-await moments.nth(4).click();
+await dots.nth(4).click();
 await page.keyboard.press('Escape');
 assert(await page.locator('#types').isHidden());assert(await page.locator('#fileTypes').isHidden());
 // The Material view is only switched off, so keep it working.
@@ -498,7 +533,7 @@ await page.evaluate(()=>{document.querySelector('#types').hidden=false});
 await page.locator('#types').click();await shot('types');
 assert(await page.locator('#listing').isVisible());
 assert(await page.locator('#board').evaluate(b=>getComputedStyle(b).backgroundColor==='rgb(22, 22, 20)'));
-await page.locator('#time').click();await page.waitForSelector('.rail');
+await page.locator('#time').click();await page.waitForSelector('.sheets');
 await page.locator('#types').click();
 await page.locator('.episode-row').nth(5).click();await page.locator('#episode').getByText('Another version continues here.',{exact:false}).waitFor();
 await page.keyboard.press('Escape');assert(await page.locator('#episode').isHidden());assert(await page.locator('#board.dark').isVisible());

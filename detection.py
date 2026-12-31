@@ -29,9 +29,14 @@ NOISE_FLOOR_MOBILE = float(os.environ.get("AVMAPPER_NOISE_FLOOR_MOBILE", "-40"))
 MOBILE_MAX_S = float(os.environ.get("AVMAPPER_MOBILE_MAX_S", "120"))  # longer than this: heads-up for broadcast use
 
 
+# One list for the nightly run, the app and the editor's folder, so none skips a file that another one shows.
+AUDIO_EXTENSIONS = {".aac", ".aif", ".aifc", ".aiff", ".bwf", ".caf", ".flac", ".m4a", ".mp3", ".oga", ".ogg", ".opus", ".wav", ".wma"}
+
+
 def noise_limit(kind: str | None) -> float:
     return {"studio": NOISE_FLOOR_STUDIO, "messenger": NOISE_FLOOR_MOBILE, "voice_memo": NOISE_FLOOR_MOBILE}.get(
         kind or "", NOISE_FLOOR_OTHER)
+
 
 # Words that devices and apps put into file names; they say nothing about the episode
 GENERIC_TOKENS = {
@@ -406,6 +411,31 @@ def add_second_scripts(archive: dict) -> bool:
             continue
         if report:  # without one the folder may only be unplugged, so the next run looks again
             track["also"], changed = second_script(report), True
+    return changed
+
+
+def add_shows(archive: dict) -> bool:
+    """Correct recordings indexed as an interview before hosts() and may_be_interview() decided. True if anything changed."""
+    changed = False
+    for path, track in archive.items():
+        if track.get("kind") != "interview" or not track.get("session"):
+            continue
+        members = {p: t for p, t in archive.items() if t.get("session") == track["session"]}
+        try:
+            reports = {track_key(r): dict(r, _source_folder=f"{Path(p).parent}/{t.get('folder') or ''}")
+                       for p, t in members.items() if (r := report_for(p, t))}
+        except (OSError, ValueError) as exc:
+            warn(f"interview or show stays open for {Path(path).name}, a report could not be read", exc)
+            continue
+        parts = next((r["session"]["parts"] for r in reports.values() if (r.get("session") or {}).get("parts")), [list(reports)])
+        if n := max(hosts([reports[k] for k in part if k in reports]) for part in parts):
+            for t in members.values():
+                if t.get("kind") == "interview":
+                    t["kind"], t["hosts"], changed = "podcast", n, True
+        elif len(reports) == len(members) > 1 and not may_be_interview(list(reports.values())):
+            for t in members.values():
+                if t.get("kind") == "interview":
+                    t["kind"], changed = "studio", True
     return changed
 
 
@@ -909,9 +939,26 @@ def _same_device_take(r: dict, o: dict) -> bool:
     return same_start or _track_base(r["file"]) == _track_base(o["file"])
 
 
+def _without_copy(stem: str) -> str:
+    return re.sub(r"[ _-]+(kopie|copy)( \d+)?$", "", stem, flags=re.I)
+
+
+def exact_copies(archive: dict) -> set[str]:
+    """Paths of "Name copy.wav" next to a "Name.wav" where the length, every word and all sound values are the same.
+    An edited copy differs in one of them and stays. Works without the files, their drive may be unplugged."""
+    same = ("duration_s", "transcript", "score", "sounds", "places")
+    found = set()
+    for path, track in archive.items():
+        p = Path(path)
+        original = archive.get(str(p.with_name(_without_copy(p.stem) + p.suffix)))
+        if original and original is not track and track.get("transcript") and all(track.get(k) == original.get(k) for k in same):
+            found.add(path)
+    return found
+
+
 def _is_copy(r: dict, reports: list[dict]) -> bool:
     """"Name copy.wav" next to a "Name.wav" of the same length: no further microphone."""
-    stem = re.sub(r"[ _-]+(kopie|copy)( \d+)?$", "", Path(r["file"]).stem, flags=re.I)
+    stem = _without_copy(Path(r["file"]).stem)
     return stem != Path(r["file"]).stem and any(
         Path(o["file"]).stem == stem and o.get("_source_folder") == r.get("_source_folder")
         and o.get("duration_s") == r.get("duration_s") for o in reports)
@@ -937,11 +984,13 @@ def group_sessions(reports: list[dict]) -> list[dict]:
         o = c[0]
         day = (o.get("recorded_at") or "")[:10]
         speech = [track_key(r) for r in c if r.get("content") == "speech"]
-        kind = "single" if len(c) == 1 else ("multitrack_interview" if len(speech) >= 2 else "multitrack")
+        kind = "single" if len(c) == 1 else "multitrack" if len(speech) < 2 else "multitrack_podcast" if hosts(c) \
+            else "multitrack_interview" if may_be_interview(c) else "multitrack"
         groups.append({
             "id": min(track_key(r) for r in c) if o.get("recording_id") else f"{day or 'no-date'}_{_track_base(o['file'])}",
             "kind": kind,
             "files": [track_key(r) for r in c],
+            "hosts": hosts(c),
             "ambience": [track_key(r) for r in c if r.get("content") == "ambience"],
             "sessions_same_day_device": sum(
                 1 for k in clusters if day and (k[0].get("recorded_at") or "")[:10] == day and _device(k[0]) == _device(o)),
@@ -1140,3 +1189,33 @@ def reads_script(reports: list[dict]) -> bool:
         return False
     fidelity, part = speech[0].get("script_fidelity"), (speech[0].get("name_parts") or {}).get("part")
     return "content" in confidence(speech[0])[1] or bool(fidelity is None and part)
+
+
+def hosts(reports: list[dict]) -> int:
+    """How many people present a show from a script together: voice tracks of one session on which the script is heard.
+    0 for an interview, whose words are in no script, and for a single voice, which reads_script judges."""
+    speech = [r for r in reports if r.get("content") == "speech"]
+    if len(speech) < 2 or any(SAYS_INTERVIEW & tokenize_name(r["file"]) for r in speech):
+        return 0
+    return sum(bool(r.get("script")) and "content" in confidence(r)[1] for r in speech)
+
+
+def may_be_interview(reports: list[dict]) -> bool:
+    """Several voices in a studio can be anything, so there an interview needs a sign: a name or folder, a script or the plan.
+    Recorders in the field and remote calls keep counting as one."""
+    return any(r.get("source_type") != "studio" or r.get("script") or (r.get("plan_match") or {}).get("kind") == "interview"
+               or re.search("|".join(SAYS_INTERVIEW), f"{r.get('_source_folder')}/{r['file']}", re.I) for r in reports)
+
+
+def timeline_kind(rep: dict) -> str:
+    """Colour family on the timeline."""
+    if rep.get("content") == "ambience":
+        return "ambience"
+    if rep.get("source_type") in ("voice_memo", "messenger"):
+        return "memo"
+    if (rep.get("session") or {}).get("kind") == "multitrack_podcast":
+        return "podcast"
+    several, planned = (rep.get("session") or {}).get("kind"), (rep.get("plan_match") or {}).get("kind")
+    if rep.get("source_type") == "remote" or several == "multitrack_interview" or several == "multitrack" and planned == "interview":
+        return "interview"
+    return {"studio": "studio", "field_recorder": "field"}.get(rep.get("source_type"), "other")
