@@ -467,8 +467,7 @@ function drawWave(){
   if(!track){area.append(element('p','No recording yet.','quiet'));return}
   const info=detailOf(track),strip=element('div',undefined,'takes'),lane=element('div',undefined,'lane');
   const part=element('div',undefined,'part active');
-  strip.append(element('div',[takeName(track),clock(track.seconds)].filter(Boolean).join(' · '),'take-tab'));
-  part.append(element('span',track.name,'part-name'));
+  strip.append(element('div',[takeName(track),clock(track.seconds)].filter(Boolean).join(' · '),'take-tab'),element('div',track.name,'part-name'));
   if(info.peaks?.length)part.append(opened.zoom?windowed(info.peaks,260,track.seconds,axisOf().start):envelope(info.peaks,260));
   else part.append(element('p',info.error||(!track.id?'Refresh the project to load the waveform.':'Reading the waveform…'),'quiet'));
   makeSeekable(part,track);
@@ -546,7 +545,7 @@ function playTogether(time){
   seek(time-lead.start);
   if(!opened.playing)startPlayer(opened.time);
 }
-// The frame shows what is chosen, the waveform above or all tracks that belong together. It is red while that plays.
+// The frame shows what is chosen, the waveform above or all tracks that belong together. It is brighter while that plays.
 function drawListening(){
   const on=opened.together&&!!byId('lanes').querySelector('.partner');
   episode.classList.toggle('together',on);

@@ -1,6 +1,5 @@
-/* The audiomap card, a lighter green in the dark view. The green is not final, it is set only here for the calendar. */
-.calendar{--sheet:#1f5638;--cream:#f3f0e7;--mid:#f3f0e7c4;--faint:#f3f0e75c;--cell:24px;width:100%;background:var(--sheet);color:var(--cream);border-radius:6px 6px 28px 28px;display:grid;grid-template-columns:minmax(0,1fr) 330px}
-.night .calendar{--sheet:#2b774d;--mid:#f3f0e7eb;--faint:#f3f0e780}
+.calendar{--cream:#f3f0e7;--mid:#f3f0e7c4;--faint:#f3f0e75c;--cell:24px;width:100%;background:var(--sheet);color:var(--cream);border-radius:6px 6px 28px 28px;display:grid;grid-template-columns:minmax(0,1fr) 330px}
+.night .calendar{--mid:#f3f0e7eb;--faint:#f3f0e780}
 .calendar h3{margin:0;font-size:15px;font-weight:650;line-height:20px;white-space:nowrap}
 .sheets{display:flex;gap:30px;overflow-x:auto;overscroll-behavior-x:contain;padding:22px 26px 12px;scrollbar-width:thin;scrollbar-color:var(--faint) transparent;border-radius:6px 0 0}
 .sheets:focus-visible{outline:2px solid var(--cream);outline-offset:-4px}

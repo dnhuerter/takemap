@@ -1,6 +1,6 @@
 'use strict';
 // The first screen: one card per module. The chosen card grows into the project menu, the others slide away.
-// A new module is a card in index.html, an entry here and its colour in shelf.css.
+// A new module is a card in index.html, an entry here and its colours in look.css.
 const modules={
   audiomap:{line:'Show me your files. I’ll take it from here.',
     docs:'Where are your documents?',audio:'Where are your audio files?',helper:'All in one place? Just pick one folder.',add:'New project',action:'Create project'},

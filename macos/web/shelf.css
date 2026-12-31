@@ -1,7 +1,4 @@
-/* One colour per module: --tone fills its card, --on is the text on it, --leaf the same colour light enough for text on black. The pictures are see-through around the object. */
-[data-module=audiomap]{--tone:#1f5638;--on:#f3f0e7;--leaf:#86c49f}
-[data-module=papercut]{--tone:#eab92e;--on:#161614;--leaf:#eab92e}
-[data-module=redline]{--tone:#23479b;--on:#f3f0e7;--leaf:#9db5ee}
+/* The colours of the modules are in look.css. The pictures are see-through around the object. */
 #shelf{--gap-edge:clamp(14px,1.9vw,30px);position:fixed;inset:0;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,26px);padding:calc(var(--gap-edge) + 14px) var(--gap-edge) var(--gap-edge);background:#161614;overflow:hidden}
 .card{position:relative;grid-row:1;overflow:hidden;border-radius:6px 6px 36px 36px;background:var(--tone);color:var(--on);text-align:left;container-type:inline-size}
 .card:nth-child(1){grid-column:1}.card:nth-child(2){grid-column:2}.card:nth-child(3){grid-column:3}
