@@ -106,7 +106,7 @@ def scan(folders: list[str], extensions: set[str], now: datetime | None = None) 
             if now - datetime.fromtimestamp(st.st_mtime, timezone.utc) < SETTLE:
                 continue
             item = {"id": f"file:{path}", "name": path.name, "path": path,
-                    "createdTime": _iso(getattr(st, "st_birthtime", st.st_mtime))}
+                    "createdTime": _iso(getattr(st, "st_birthtime", st.st_mtime)), "modifiedTime": _iso(st.st_mtime)}
             if drive:  # on a drive the id survives renaming it, so nothing is analysed twice
                 item.update(id=f"vol:{drive['id']}:{path.relative_to(mount)}", drive=drive)
             items.append(item)

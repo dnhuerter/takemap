@@ -510,7 +510,7 @@ function receiveExport(info){
   if(byId('aaf'))byId('aaf').disabled=exporting;
   if(info.busy)notice('Writing the AAF…');
   else if(info.error)notice(info.error,6000);
-  else notice('AAF saved, '+info.saved+(info.saved===1?' track.':' tracks in sync.')+(info.clock?' Some positions are only estimated by clock.':''),6000);
+  else notice('AAF saved, '+info.saved+(info.saved===1?' track.':' tracks in sync.')+(info.clock?' Some positions are only estimated.':''),6000);
 }
 // The Mac app plays the original. It reports the position, the view only follows.
 function stopPlayback(){
@@ -731,7 +731,7 @@ function enableZoom(area){
   },{passive:false});
 }
 for(const id of ['wave','lanes'])enableZoom(byId(id));
-const signs={sound:'',reference:'',device:'',clock:'≈ by clock','':'not synced'};
+const signs={sound:'',reference:'',device:'',clock:'≈ by clock',turns:'≈ by who speaks','':'not synced'};
 function drawTracks(){
   const {row,track}=opened,area=byId('lanes'),head=heading('Tracks');
   area.replaceChildren(head);

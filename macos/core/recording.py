@@ -105,7 +105,7 @@ def session_tracks(archive, path):
 
 
 def in_sync(archive, path):
-    """Place of every track on the session's time axis, and how it got there: by sound, by the devices' clocks,
+    """Place of every track on the session's time axis, and how it got there: by sound, by who speaks when, by the devices' clocks,
     on the same device, or unknown (then it is shown at the start and marked). The axis starts with the sound,
     a camera that ran before has a negative place."""
     members, group = session_tracks(archive,path)
@@ -140,7 +140,7 @@ def export_aaf(target, key, cache):
     tracks = daw.layout(group,reports)
     if not daw.aaf(Path(target),Path(target).stem,tracks,ffmpeg):
         return dict(error='The AAF export needs the Python package pyaaf2.')
-    clock = any(s.get('by')=='clock' for s in (group.get('sync') or {}).values())
+    clock = any(s.get('by') in ('clock','turns') for s in (group.get('sync') or {}).values())
     return dict(saved=len(tracks),clock=clock)
 
 

@@ -1,4 +1,4 @@
-# Benchmark results (2026-12-30)
+# Benchmark results (2026-12-31)
 
 | Area | Case | Result |
 |---|---|---|
@@ -49,6 +49,8 @@
 | Project list | Harbour/Guests → Guests | pass |
 | Multitrack bleed | Tr1 8 dB into Tr2 → bleed; Tr2 25 dB into Tr1 → clean | pass |
 | Microphones from Logic | 2 takes with 2 microphones → 2 sessions, a copy stays out | pass |
+| Two hosts without a clock | they take turns speaking → placed 347 s in | pass |
+| Two hosts without a clock | a talk from another day → not joined | pass |
 | Project documents | Folge_12.txt → script | pass |
 | Project documents | Produktionsplan.csv → plan | pass |
 | Project documents | ideas.md → outline | pass |
@@ -85,4 +87,4 @@
 | File types | Host.aifc is a recording, like Host.aiff | pass |
 | Audio | skipped (ffmpeg, speech synthesizer or .venv-analysis missing) | skip |
 
-**81 / 81 passed**
+**83 / 83 passed**

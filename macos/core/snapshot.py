@@ -150,8 +150,12 @@ def summary(title, tracks, names, states, reviews, when, indexed, links=(), plan
         if key:
             scripts[key].append(name)
             groups[key]
+    read={}  # two hosts, the script is heard on one track only: the whole session belongs to it
+    for t in sorted(tracks.values(),key=lambda t:t.get('duration_s') or 0):
+        if t.get('session') and t.get('script'):
+            read[t['session']]=t['script']  # the longest track wins
     for path,t in overview_items(tracks.items(), 0, len(names), size):
-        t=dict(t)
+        t=dict(t,script=t.get('script') or read.get(t.get('session')))
         t['recorded_at']=project_groups.timestamp(t.get('recorded_at')) if t.get('time_source')!='upload' else ''
         parents=Path(t.get('relative_folder','')).parts
         key=editorial.episode(path,t.get('script'),*parents)
