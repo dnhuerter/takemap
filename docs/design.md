@@ -4,18 +4,19 @@ How audiomap, papercut, redline and later apps look and behave. Values are in [`
 
 ## The idea
 
-One coloured sheet per view, everything around it stays quiet. What sounds or happens in time lies on the sheet: waveform, tracks, calendar. Text, facts and lists lie on the page. The sheet has the shape of the cards on the start screen, so an app is recognized by its colour from the first screen to the last.
+In audiomap and redline each view has one coloured sheet, everything around it stays quiet. What sounds or happens in time lies on the sheet: waveform, tracks, calendar. Text, facts and lists lie on the page. The sheet has the shape of the cards on the start screen, so an app is recognized by its colour from the first screen to the last.
 
 ## Colour
 
 | | Card | Sheet | On the sheet |
 |---|---|---|---|
 | audiomap | green `#1f5638` | the same, `#2b774d` in the dark view | cream |
-| papercut | yellow `#eab92e` | near-black `#2c2511` | yellow |
+| papercut | yellow `#eab92e` | none | |
 | redline | blue `#23479b` | the same | cream |
 
 - Page: `#f3f0e7` with ink `#161614`, swapped in the dark view. Dark is the default.
-- A sheet is always dark. A light colour glares as a large area, so it becomes the colour of the sound instead, as in papercut.
+- papercut has no coloured sheet: the script is the main thing there and already lies on its own page. Everything else here applies to it too.
+- A sheet is always dark. A light colour such as yellow glares as a large area.
 - Red only marks what needs attention: a passage that leaves the script, a status to check. On a sheet it is `--mark`. Position line, frames and hover are never red.
 - What is chosen in a list or in the transcript gets a light tint of the sheet.
 - New app: one line in `look.css` with a card colour not used yet.
