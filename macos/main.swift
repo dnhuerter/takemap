@@ -123,12 +123,12 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     var shown=(project:false,dark:false)
     func backdrop(_ project:Bool,dark:Bool=false){
         shown=(project,dark)
-        if dark || project && prefs.bool(forKey:"night") {
+        if dark || !project || prefs.bool(forKey:"night") {  // the start page is always dark
             window.backgroundColor = NSColor(srgbRed:22/255,green:22/255,blue:20/255,alpha:1)
             window.appearance=NSAppearance(named:.darkAqua)
             return
         }
-        window.backgroundColor = project ? NSColor(srgbRed:230/255,green:225/255,blue:211/255,alpha:1) : NSColor(srgbRed:243/255,green:240/255,blue:231/255,alpha:1)
+        window.backgroundColor = NSColor(srgbRed:230/255,green:225/255,blue:211/255,alpha:1)
         window.appearance=NSAppearance(named:.aqua)
     }
     var recent: [[String:Any]] { projects.entries }
@@ -176,7 +176,7 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             transcribeOpen()
             Timer.scheduledTimer(withTimeInterval:20,repeats:true){ [weak self] _ in self?.checkTranscriptions() }
             let args = CommandLine.arguments
-            if args.contains("--projects") || (!recent.isEmpty && !args.contains("--welcome")) {
+            if args.contains("--projects") {
                 emit("openProjects",true)
             }
             if args.contains("--connect"), let archive=projects.catalogArchive {
@@ -266,6 +266,12 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 run([locations["docs"] ?? first,locations["audio"] ?? first])
             }
             else { emit("folderNeeded",true) }
+        case "papercut":  // the sister app, if this Mac has it
+            if let app=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"local.scripttopod") {
+                NSWorkspace.shared.openApplication(at:app,configuration:NSWorkspace.OpenConfiguration()) { [weak self] _,error in
+                    if let error { DispatchQueue.main.async { self?.emit("error","Papercut did not open. "+error.localizedDescription) } }
+                }
+            } else { emit("error","Papercut is not on this Mac.") }
         case "transcribe":
             if let last=prefs.stringArray(forKey:"last"),canTranscribe(last) { transcribe(last) }
         case "stopTranscribing":
@@ -274,7 +280,7 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             backdrop(true,dark:true)
         case "red":
             backdrop(true)
-        case "cream":
+        case "start":
             backdrop(false)
         case "night","day":
             prefs.set(action=="night",forKey:"night")

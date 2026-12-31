@@ -1038,8 +1038,7 @@ function toggleDrawer(open,focus=true){
   drawer.toggleAttribute('inert',!open);
   byId('archive').setAttribute('aria-expanded',String(open));
   byId('photo').classList.toggle('show',open);
-  // The window frame above the page: dark over the full list, cream over the start page.
-  send(open&&hasProjects()&&root.classList.contains('night')?'ink':'cream');
+  send('start');
   if(focus){
     if(open)(byId('projects').querySelector('button')||byId('close')).focus({preventScroll:true});
     else byId('archive').focus({preventScroll:true});
@@ -1247,11 +1246,12 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key!=='Escape')return;
   if(!byId('driveError').hidden){notice('');return}
-  if(!start.hidden&&byId('photo').classList.contains('show')){if(!hasProjects())toggleDrawer(false)}
+  if(!start.hidden&&byId('photo').classList.contains('show'))toggleDrawer(false);
   else if(!start.hidden&&!driveEntry.hidden)editDrive(false);
   else if(!episode.hidden)closeEpisode();
 });
 window.accept=(event,payload)=>{
+  if(['openProjects','busy','data'].includes(event))leaveShelf();
   if(event==='projects')listProjects(payload);
   if(event==='openProjects')toggleDrawer(true,false);
   if(event==='removed')offerUndo();
@@ -1289,7 +1289,6 @@ function goHome(showProjects){
   if(!driveEntry.hidden)editDrive(false);
   toggleDrawer(showProjects||hasProjects(),false);
 }
-byId('startHome').onclick=()=>toggleDrawer(hasProjects(),false);
 for(const id of ['home','fileHome'])byId(id).onclick=()=>goHome(false);
 for(const id of ['reset','fileReset'])byId(id).onclick=()=>goHome(true);
 byId('fileTypes').onclick=()=>{closeEpisode();if(view!=='types')showPlot('types')};
