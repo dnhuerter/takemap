@@ -199,8 +199,8 @@ nav:has(#types[hidden]) #time{display:none}
 
 /* The list scrolls between the name of the module and New project. */
 .chooser{margin-block:auto}
-#showProjects{font-size:clamp(15px,1.3vw,20px)}
-#showProjects:hover{color:var(--leaf)}
+#back{font-size:clamp(15px,1.3vw,20px)}
+#back:hover{color:var(--leaf)}
 #projects{margin-top:2vh;animation:appear 180ms var(--snap);margin-inline:-14px;padding-inline:14px}
 @media(min-width:671px){#projects{flex:1;contain:size;min-height:190px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}}
 

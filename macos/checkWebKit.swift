@@ -27,7 +27,7 @@ final class Checker: NSObject,WKNavigationDelegate {
         if(get('#projects').hidden||!get('.chooser').hidden)throw Error('projects at once');
         get('#newProject').click();
         if(!get('#projects').hidden||get('.chooser').hidden)throw Error('folder questions');
-        get('#showProjects').click();
+        get('#back').click();
         const panel=get('#projects');
         window.accept('projects',Array.from({length:10},(_,i)=>({key:String(i),title:'Example '+i,episodes:7,checks:2,tracks:8,stamp:payload.stamp,indexed:true})));
         window.accept('removed',true);

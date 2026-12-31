@@ -15,7 +15,7 @@ const cardOf=name=>shelf.querySelector('[data-module='+name+']');
 function showModule(name){
   const m=modules[name];
   start.dataset.module=name;
-  byId('startHome').textContent=name;
+  start.setAttribute('aria-label',name);
   byId('intro').textContent=m.line;
   for(const id of ['docs','audio'])byId(id).firstElementChild.firstChild.data=m[id];
   byId('helper').textContent=m.helper;
@@ -60,7 +60,10 @@ for(const card of shelf.children)card.onclick=()=>{
   if(card.dataset.module==='papercut')send('papercutProjects');
   slideCard(card.dataset.module,false);
 };
-byId('startHome').onclick=()=>{if(checking.hidden)slideCard(start.dataset.module,true)};
+byId('back').onclick=()=>{
+  if(asking())backToList();
+  else if(checking.hidden)slideCard(start.dataset.module,true);
+};
 // Projects, scans and results belong to this app: they never wait behind the cards.
 function leaveShelf(){
   if(start.dataset.module!=='audiomap')showModule('audiomap');
@@ -71,7 +74,7 @@ function leaveShelf(){
 // The other modules only share the menu so far. Papercut opens as its own app, redline does not exist yet.
 start.addEventListener('click',e=>{
   const button=e.target.closest('button'),name=start.dataset.module;
-  if(name==='audiomap'||!button||button.id==='startHome'||button.className==='project')return;
+  if(name==='audiomap'||!button||button.id==='back'||button.className==='project')return;
   e.stopPropagation();
   if(name==='papercut')send('papercut');
   else notice('redline is not ready yet.',4000);

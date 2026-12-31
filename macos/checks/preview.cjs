@@ -64,7 +64,8 @@ for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your
   assert.equal(await card.locator('.card-label').evaluate(l=>getComputedStyle(l).opacity),'1');
   await card.click();await shelf.waitFor({state:'hidden'});
   assert.equal(await page.locator('#start h1').count(),0);
-  assert.equal(await page.locator('#startHome').textContent(),name);
+  assert.equal(await page.locator('#start').getAttribute('aria-label'),name);
+  assert.equal(await page.locator('#back').innerText(),'← Home');
   if(name==='audiomap')break;
   await shot('menu-'+name);
   await page.locator('#scan').click();
@@ -85,7 +86,7 @@ for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your
     assert.equal(await page.evaluate(()=>window.sent),'papercut');
   }
   assert(await page.locator('#folderHint').isHidden(),'other modules never start a scan here');
-  await page.locator('#startHome').click();await page.locator('#start').waitFor({state:'hidden'});
+  await page.locator('#back').click();await page.locator('#start').waitFor({state:'hidden'});
   assert(await shelf.isVisible());
 }
 await shot('start');
@@ -99,7 +100,7 @@ await newProject.click();
 assert(await chooser.isVisible()&&await list.isHidden()&&await newProject.isHidden());
 await page.keyboard.press('Escape');assert(await list.isVisible());
 await newProject.click();await page.locator('#drive').click();
-await page.locator('#showProjects').click();assert(await list.isVisible());
+assert.equal(await page.locator('#back').innerText(),'← Projects');await page.locator('#back').click();assert(await list.isVisible());
 await newProject.click();assert(await page.locator('#docs').isVisible(),'the Drive field is closed again');
 assert.equal(await page.locator('#docs svg,#audio svg').count(),0);
 const button=await createProject.boundingBox();
@@ -155,7 +156,7 @@ assert(await page.locator('#checking').isHidden());
 await page.keyboard.press('Escape');
 await createProject.click();await page.getByText('No audio found.').waitFor();
 assert(await chooser.isVisible(),'a failed search keeps the questions');
-await page.locator('#showProjects').click();
+assert.equal(await page.locator('#back').innerText(),'← Projects');await page.locator('#back').click();
 if(width>670){
   await list.hover();await page.mouse.wheel(0,height*.68);
   await page.waitForFunction(()=>document.querySelector('#projects').scrollTop>0);

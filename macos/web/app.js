@@ -1023,11 +1023,12 @@ byId('undoRemove').onclick=()=>{
 };
 // The start page lists the projects. New project puts the two folder questions in their place, and so does an empty list.
 let adding=false;
+const asking=()=>adding&&!!projects[start.dataset.module]?.length;
 function showStart(){
   const has=!!projects[start.dataset.module]?.length,list=has&&!adding;
   projectList.hidden=byId('newProject').hidden=!list;
   start.querySelector('.chooser').hidden=byId('intro').hidden=byId('scan').hidden=list;
-  byId('showProjects').hidden=!has||list;
+  byId('back').lastElementChild.textContent=asking()?'Projects':'Home';
 }
 function setAdding(value){
   notice('');
@@ -1148,11 +1149,11 @@ function listProjects(){
   showStart();
 }
 byId('newProject').onclick=()=>{setAdding(true);focusStart()};
-byId('showProjects').onclick=()=>{
+function backToList(){
   if(!driveEntry.hidden)editDrive(false);
   setAdding(false);
   focusStart();
-};
+}
 const driveEntry=byId('driveEntry'),driveLink=byId('driveLink');
 let google;
 // The line takes the helper's place while a Drive link is being entered.
@@ -1250,7 +1251,7 @@ window.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   if(!byId('driveError').hidden){notice('');return}
   if(!start.hidden&&!driveEntry.hidden)editDrive(false);
-  else if(!start.hidden&&!byId('showProjects').hidden)byId('showProjects').click();
+  else if(!start.hidden&&asking())backToList();
   else if(!episode.hidden)closeEpisode();
 });
 window.accept=(event,payload)=>{
