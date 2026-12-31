@@ -372,7 +372,7 @@ def script_line(title, share, remaining, body=(), said=()):
         lines.append('Missing: '+', '.join('“'+' '.join(plain(body[a])[:5]).rstrip(',.:;–- ')+' …”' for a,_ in shown)
                      +(f' and {len(missing)-2} more' if len(missing)>2 else ''))
     if remaining and last:
-        lines.insert(1,'Ended after “… '+' '.join(plain(body[last-1])[-5:]).rstrip('.')+'”')
+        lines.insert(1,'Ended after “… '+' '.join(plain(body[last-1])[-5:]).rstrip(' .')+'”')
     return '\n'.join(lines)
 
 
