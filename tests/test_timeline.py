@@ -1,12 +1,12 @@
+import re
 import sys
-import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import timeline  # noqa: E402
-from report_mail import mail_html, status_text  # noqa: E402
+from report_mail import calendar_card, mail_html, status_text  # noqa: E402
 
 ARCHIVE = {
     "/rec/ZOOM0001_Tr1.WAV": {"display_name": "Person A, voice track, studio, mic 1", "session": "s1", "kind": "interview",
@@ -39,15 +39,20 @@ class TimelineTest(unittest.TestCase):
         self.assertNotIn("/*", page.split("</style>")[1])  # every placeholder is filled
         self.assertIn("base64,AAEAAA", page)  # the typeface travels inside the page
 
-    def test_png(self):
-        try:
-            import matplotlib  # noqa: F401,F811
-        except ImportError:
-            self.skipTest("matplotlib only in .venv-analysis")
-        with tempfile.TemporaryDirectory() as d:
-            out = Path(d, "t.png")
-            timeline.png(ARCHIVE, ["/rec/memo.m4a"], str(out), lang="de")
-            self.assertEqual(out.read_bytes()[:4], b"\x89PNG")
+    def test_calendar_card(self):
+        card = lambda *new, **kw: calendar_card(ARCHIVE, list(new), today=date(2026, 11, 20), **kw)  # noqa: E731
+        page = card("/rec/memo.m4a", lang="de")
+        for part in ("<b>Okt</b>", "<b>Nov</b>", "8. Nov 2026", "Sonntag · 1 Aufnahme", "Sprachmemo", "7. Nov 2026 · 1 Aufnahme · 01:00:00", "Heute"):
+            self.assertIn(part, page)
+        self.assertNotIn("voice memo", page)  # kind and length only, no file or display name
+        self.assertIn("20 Nov 2026", card("/rec/old.wav", lang="en"))  # new without a date: today
+        self.assertEqual(card(), "")
+        old = {"a": {"recorded_at": "2025-01-05", "duration_s": 60}, "b": {"recorded_at": "2026-11-07"}, "c": {"recorded_at": "2026-10-07"}}
+        page = calendar_card(old, ["a"], "en", date(2026, 11, 20))  # an old card: its month and the latest one
+        self.assertEqual(re.findall(r"<b>(\w+)</b>", page), ["Jan", "Nov"])
+        page = calendar_card({"a": {"recorded_at": "2026-01-05"}}, ["a"], "en", date(2026, 11, 20))  # only January: December comes first
+        self.assertEqual(re.findall(r"<b>(\w+)</b>", page), ["Dec", "Jan"])
+        self.assertNotIn("Today", page)
 
     def test_status_line(self):
         project = {"documents": [{"kind": "script"}, {"kind": "plan"}],
@@ -59,10 +64,10 @@ class TimelineTest(unittest.TestCase):
                          "Project: 1 scripts, next planned recording Thursday, 2026-11-12.")
 
     def test_mail_html(self):
-        page = mail_html("New recording: <A>", "First.\n\n――――\n\nSecond.", timeline.status(ARCHIVE), "http://localhost:8765/timeline.html", True, lang="en")
+        page = mail_html("New recording: <A>", "First.\n\n――――\n\nSecond.", timeline.status(ARCHIVE), "http://localhost:8765/timeline.html", "<table>card</table>", lang="en")
         self.assertIn("&lt;A&gt;", page)
-        self.assertIn('src="cid:timeline"', page)
-        self.assertIn('<a href="http://localhost:8765/timeline.html"><img', page)  # Gmail keeps http links, not file://
+        self.assertIn("<table>card</table>", page)
+        self.assertIn('<a href="http://localhost:8765/timeline.html"', page)  # Gmail keeps http links, not file://
         self.assertIn("<hr", page)
         self.assertIn(">3</div><div style=\"font-size:14px;color:#625f58\">sessions", page)
 
