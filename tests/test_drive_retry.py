@@ -1,6 +1,8 @@
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -8,6 +10,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_new_recordings as cnr  # noqa: E402
 import drive  # noqa: E402
 from googleapiclient.errors import HttpError  # noqa: E402
+from googleapiclient.http import HttpRequest  # noqa: E402
+
+
+class CutOffAnswerTest(unittest.TestCase):
+    def test_an_answer_cut_off_in_the_middle_is_asked_for_again(self):
+        asked = []
+
+        class Drive(BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append(self.path)
+                body = b'{"files": []}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body[:5] if len(asked) == 1 else body)
+
+            def log_message(self, *args):
+                pass
+        server = HTTPServer(("127.0.0.1", 0), Drive)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        request = HttpRequest(drive.Connection(timeout=5, proxy_info=None), lambda resp, content: content,
+                              f"http://127.0.0.1:{server.server_port}/files")
+        request._sleep = lambda seconds: None
+        self.assertEqual(request.execute(num_retries=drive.RETRIES), b'{"files": []}')
+        self.assertEqual(len(asked), 2)
 
 
 class DriveHiccupTest(unittest.TestCase):
