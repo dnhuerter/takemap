@@ -20,7 +20,9 @@ final class Checker: NSObject,WKNavigationDelegate {
         await document.fonts.ready;
         document.getAnimations().forEach(a=>a.finish());
         get('.card[data-module=audiomap]').click();
-        await wait(900);
+        // WebKit holds animations in a window that is never shown, and the menu waits for them.
+        document.getAnimations().forEach(a=>a.finish());
+        await wait(100);
         if(!get('#shelf').hidden||get('#start').hidden)throw Error('card opens the menu');
         const target=document.elementFromPoint(innerWidth*.8,innerHeight*.32);
         if(!target.closest('#archive'))throw Error('SD click '+target.tagName);
@@ -69,9 +71,10 @@ final class Checker: NSObject,WKNavigationDelegate {
         await wait(200);
         get('#all').click();
         const heads=document.querySelectorAll('.episode-row');
+        const name=heads[4].children[1].firstChild.data;  // episodes without recordings are listed last
         heads[4].click();
         document.getAnimations().forEach(a=>a.finish());
-        if(!get('#listing').inert||get('#episodeTitle').textContent!==payload.rows[4].name)throw Error('full sheet');
+        if(!get('#listing').inert||get('#episodeTitle').textContent!==name)throw Error('full sheet');
         await wait(200);
         get('#all').click();
         get('#types').click();
