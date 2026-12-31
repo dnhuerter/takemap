@@ -2,11 +2,11 @@
 // The first screen: one card per module. The chosen card grows into the project menu, the others slide away.
 // A new module is a card in index.html, an entry here and its colour in shelf.css.
 const modules={
-  audiomap:{title:['Your audio.','Sorted.'],line:'Show me your files. I’ll take it from here.',
-    docs:'Where are your documents?',audio:'Where are your audio files?',helper:'All in one place? Just pick one folder.',action:'Create project'},
-  papercut:{title:['Your script.','Out loud.'],line:'Show me your script. I’ll find the voices.',
+  audiomap:{line:'Show me your files. I’ll take it from here.',
+    docs:'Where are your documents?',audio:'Where are your audio files?',helper:'All in one place? Just pick one folder.',add:'New project',action:'Create project'},
+  papercut:{line:'Show me your script. I’ll find the voices.',
     docs:'Where is your script?',audio:'Where are your recordings?',helper:'No script yet? Start with a blank page.',action:'New script'},
-  redline:{title:['Your notes.','In one place.'],line:'Client notes, all versions. No note left behind.',
+  redline:{line:'Client notes, all versions. No note left behind.',
     docs:'Where are your client notes?',audio:'Where are your versions?',helper:'Everything in one folder? Just pick that one.',action:'New project'}
 };
 const shelf=byId('shelf'),photo=byId('photo');
@@ -16,12 +16,12 @@ function showModule(name){
   const m=modules[name];
   start.dataset.module=name;
   byId('startHome').textContent=name;
-  start.querySelectorAll('.intro h1>span>span').forEach((line,i)=>{line.textContent=m.title[i]});
-  start.querySelector('.intro p').textContent=m.line;
+  byId('intro').textContent=m.line;
   for(const id of ['docs','audio'])byId(id).firstElementChild.firstChild.data=m[id];
   byId('helper').textContent=m.helper;
   byId('scan').firstChild.data=m.action+' ';
-  showStart();
+  byId('newProject').firstChild.data=(m.add||m.action)+' ';
+  listProjects();
   photo.querySelector('.art').replaceChildren(cardOf(name).querySelector('img').cloneNode());
 }
 // Forwards the card takes the place of the menu's picture, backwards it returns to the row.
@@ -57,6 +57,7 @@ for(const card of shelf.children)card.onclick=()=>{
   if(sliding)return;
   showModule(card.dataset.module);
   setAdding(false);
+  if(card.dataset.module==='papercut')send('papercutProjects');
   slideCard(card.dataset.module,false);
 };
 byId('startHome').onclick=()=>{if(checking.hidden)slideCard(start.dataset.module,true)};
@@ -70,7 +71,7 @@ function leaveShelf(){
 // The other modules only share the menu so far. Papercut opens as its own app, redline does not exist yet.
 start.addEventListener('click',e=>{
   const button=e.target.closest('button'),name=start.dataset.module;
-  if(name==='audiomap'||!button||button.id==='startHome')return;
+  if(name==='audiomap'||!button||button.id==='startHome'||button.className==='project')return;
   e.stopPropagation();
   if(name==='papercut')send('papercut');
   else notice('redline is not ready yet.',4000);

@@ -267,11 +267,15 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             }
             else { emit("folderNeeded",true) }
         case "papercut":  // the sister app, if this Mac has it
-            if let app=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"local.scripttopod") {
-                NSWorkspace.shared.openApplication(at:app,configuration:NSWorkspace.OpenConfiguration()) { [weak self] _,error in
-                    if let error { DispatchQueue.main.async { self?.emit("error","Papercut did not open. "+error.localizedDescription) } }
-                }
-            } else { emit("error","Papercut is not on this Mac.") }
+            openPapercut()
+        case "papercutProjects":
+            guard let app=papercutApp else{return}
+            do { papercut=try PapercutProjects(app:app) }
+            catch { papercut=nil; emit("error","Papercut’s projects could not be read. "+error.localizedDescription) }
+            emit("papercut",papercut?.listed ?? [])
+        case let choice where choice.hasPrefix("papercut:"):
+            guard let index=Int(choice.dropFirst(9)),let folders=papercut?.folders,folders.indices.contains(index) else{return}
+            openPapercut(folders[index].path)
         case "transcribe":
             if let last=prefs.stringArray(forKey:"last"),canTranscribe(last) { transcribe(last) }
         case "stopTranscribing":
@@ -296,6 +300,16 @@ final class Host: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             if action=="background" {emit("openProjects",true)}
         default: break
         }
+    }
+    var papercutApp: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier:"local.scripttopod") }
+    func openPapercut(_ folder:String?=nil){
+        guard let app=papercutApp else { emit("error","Papercut is not on this Mac."); return }
+        let done: (NSRunningApplication?,Error?)->Void = { [weak self] _,error in
+            if let error { DispatchQueue.main.async { self?.emit("error","Papercut did not open. "+error.localizedDescription) } }
+        }
+        let how=NSWorkspace.OpenConfiguration()
+        if let folder { NSWorkspace.shared.open([URL(fileURLWithPath:folder)],withApplicationAt:app,configuration:how,completionHandler:done) }
+        else { NSWorkspace.shared.openApplication(at:app,configuration:how,completionHandler:done) }
     }
     // Builds without a Google client keep the line hidden and read Drive through the connected archive.
     func showGoogle(){

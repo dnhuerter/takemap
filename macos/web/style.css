@@ -24,7 +24,7 @@ h1{font-size:min(6vw,11vh);font-weight:700;line-height:1;letter-spacing:-.04em}
 h1>span{display:block;overflow:hidden;padding:.08em .06em .12em;margin:-.08em -.06em -.12em}
 h1>span>*{display:block;animation:arrive 215ms var(--snap) backwards}
 h1>span+span>*{animation-delay:24ms}
-.intro p{font-size:clamp(15px,1.52vw,24px);max-width:22em;line-height:1.35;margin-top:2.8vh}
+#intro{font-size:clamp(20px,2.5vw,43px);font-weight:680;letter-spacing:-.025em;line-height:1.15;margin-top:4vh;text-wrap:balance}
 .choose{display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:center;min-height:var(--question-height);width:100%;text-align:left;font-size:clamp(18px,1.9vw,30px);letter-spacing:-.015em;padding:12px 0}
 .choose>span:first-child{min-width:0}
 .choose>span:last-child{text-align:right}
@@ -157,7 +157,6 @@ main.leaving{position:fixed;top:0;left:0;width:100%;height:100%;z-index:3;pointe
 @media(max-width:900px){.left{padding:28px 3.2vw}.choose{font-size:18px}.row{grid-template-columns:10% minmax(0,1fr) 16% 11% 22% 3%}.rings{width:90%}}
 @media(max-width:670px){#start{display:flex;flex-direction:column}#photo{order:-1;height:24vh}.left{padding:22px 6vw;flex:1}.choose{font-size:19px;min-height:64px}h1{font-size:12vw}.headline{display:block}#meta{text-align:left;margin-top:14px}#mode,#legend{display:none}#board header .brand{margin-right:auto}.row{grid-template-columns:16% minmax(0,1fr) 32% 5%;font-size:14px}.row span:nth-child(3),.row span:nth-child(4){display:none}.heading span{font-size:12px;padding-right:0}.rings{display:block}#plot .wheel{width:55vw;margin:auto}#plot{min-height:120px}#plot text{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.intro p{max-width:none;text-wrap:balance}
 @media(min-width:671px) and (max-width:900px){.choose{font-size:clamp(16px,2.4vw,20px)}}
 #plot.timeline{min-height:0;margin-top:0}
 #board.dark header{background:var(--ink);border-bottom:1px solid var(--thin)}
@@ -198,12 +197,11 @@ nav:has(#types[hidden]) #time{display:none}
 .project-entry+.project-entry{border-top:1px solid var(--line)}
 .project:focus-visible{outline-offset:-2px;outline-width:1px}
 
-/* The list scrolls between the headline and New project, the headline stays where the folder questions have it. */
-.intro{margin-top:4vh}
+/* The list scrolls between the name of the module and New project. */
 .chooser{margin-block:auto}
 #showProjects{font-size:clamp(15px,1.3vw,20px)}
 #showProjects:hover{color:var(--leaf)}
-#projects{animation:appear 180ms var(--snap);margin-inline:-14px;padding-inline:14px}
+#projects{margin-top:2vh;animation:appear 180ms var(--snap);margin-inline:-14px;padding-inline:14px}
 @media(min-width:671px){#projects{flex:1;contain:size;min-height:190px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}}
 
 /* File view: facts and files, takes and tracks, transcript. Red only marks what needs attention. The overview stays in place underneath. */

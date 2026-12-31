@@ -46,6 +46,7 @@ await page.evaluate(()=>{
      segments:[[0,8,'We start with the harbour.',true],[400,408,'Let me take that again.',false],[500,508,'Now with word times.',true,[500.2,501,506.31,507]]]}),5);
    else if(a==='project:1')window.accept('data',sample);
  }}}};
+ window.audiomapProjects=list;
  window.accept('projects',list);
 });
 async function shot(name){
@@ -57,17 +58,32 @@ const shelf=page.locator('#shelf');
 await shot('shelf');
 // Every card says what a click does, grows into its own menu and comes back.
 for(const [name,title] of [['papercut','Your script.Out loud.'],['redline','Your notes.In one place.'],['audiomap','Your audio.Sorted.']]){
+  assert.equal(await page.locator('.card[data-module='+name+'] .motto').textContent(),title);
   const card=page.locator('.card[data-module='+name+']');
   await card.hover();await page.waitForTimeout(250);
   assert.equal(await card.locator('.card-label').evaluate(l=>getComputedStyle(l).opacity),'1');
   await card.click();await shelf.waitFor({state:'hidden'});
-  assert.equal(await page.locator('.intro h1').textContent(),title);
+  assert.equal(await page.locator('#start h1').count(),0);
   assert.equal(await page.locator('#startHome').textContent(),name);
   if(name==='audiomap')break;
   await shot('menu-'+name);
   await page.locator('#scan').click();
   if(name==='redline')assert.equal(await page.locator('#message').textContent(),'redline is not ready yet.');
-  else assert.equal(await page.evaluate(()=>window.sent),'papercut');
+  else{
+    assert.equal(await page.evaluate(()=>window.sent),'papercut');
+    // The folders pinned in Papercut stand here by themselves. The list of audiomap does not get in between.
+    await page.evaluate(()=>{
+      window.accept('papercut',[{key:'0',title:'Harbour Stories',folder:'Podcasts'},{key:'1',title:'Night Shift',folder:'Radio'}]);
+      window.accept('projects',window.audiomapProjects);
+    });
+    assert.equal(await page.locator('.project').count(),2);
+    assert(await page.locator('.chooser').isHidden());
+    await shot('papercut-projects');
+    await page.locator('.project').nth(1).click();
+    assert.equal(await page.evaluate(()=>window.sent),'papercut:1');
+    await page.getByRole('button',{name:'New script',exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.sent),'papercut');
+  }
   assert(await page.locator('#folderHint').isHidden(),'other modules never start a scan here');
   await page.locator('#startHome').click();await page.locator('#start').waitFor({state:'hidden'});
   assert(await shelf.isVisible());
@@ -79,10 +95,8 @@ const newProject=page.getByRole('button',{name:'New project',exact:true});
 const createProject=page.getByRole('button',{name:'Create project',exact:true});
 assert(await list.isVisible()&&await chooser.isHidden()&&await createProject.isHidden());
 assert.equal(await page.locator('.project').count(),9);
-const titleTop=(await page.locator('.intro').boundingBox()).y;
 await newProject.click();
 assert(await chooser.isVisible()&&await list.isHidden()&&await newProject.isHidden());
-assert.equal((await page.locator('.intro').boundingBox()).y,titleTop,'headline stays');
 await page.keyboard.press('Escape');assert(await list.isVisible());
 await newProject.click();await page.locator('#drive').click();
 await page.locator('#showProjects').click();assert(await list.isVisible());
@@ -145,7 +159,6 @@ await page.locator('#showProjects').click();
 if(width>670){
   await list.hover();await page.mouse.wheel(0,height*.68);
   await page.waitForFunction(()=>document.querySelector('#projects').scrollTop>0);
-  assert.equal((await page.locator('.intro').boundingBox()).y,titleTop);
   assert((await newProject.boundingBox()).y+54<=height,'New project stays in reach');
 }
 await shot('scrolled');
@@ -171,7 +184,7 @@ const all=await page.evaluate(()=>{
     window.accept('projects',[{key:'1',title:'Harbour',episodes:1,checks:0,tracks:3,stamp:'25 Dec 2026 · 09:28',indexed:true}].slice(0,n));
     seen.push(document.querySelector('.chooser').hidden);
   }
-  document.querySelector('#projects').replaceChildren(...kept);showStart();
+  window.accept('projects',window.audiomapProjects);
   return seen;
 });
 assert.deepEqual(all,[true,false],'one project is enough, none brings the questions');

@@ -997,6 +997,7 @@ function render(data){
   swap(board);showPlot(view);
 }
 const undoBar=byId('projectUndo'),projectList=byId('projects');
+const projects={};  // per module: its own projects and those of the papercut app
 let undoTimer;
 function hideUndo(){
   clearTimeout(undoTimer);
@@ -1023,9 +1024,9 @@ byId('undoRemove').onclick=()=>{
 // The start page lists the projects. New project puts the two folder questions in their place, and so does an empty list.
 let adding=false;
 function showStart(){
-  const has=start.dataset.module==='audiomap'&&!!projectList.firstChild,list=has&&!adding;
+  const has=!!projects[start.dataset.module]?.length,list=has&&!adding;
   projectList.hidden=byId('newProject').hidden=!list;
-  start.querySelector('.chooser').hidden=start.querySelector('.intro p').hidden=byId('scan').hidden=list;
+  start.querySelector('.chooser').hidden=byId('intro').hidden=byId('scan').hidden=list;
   byId('showProjects').hidden=!has||list;
 }
 function setAdding(value){
@@ -1095,13 +1096,22 @@ function showState(state){
   button.textContent=label||'';
   button.onclick=()=>send(action);
 }
-function listProjects(projects){
+function listProjects(){
   projectList.replaceChildren();
-  for(const p of projects){
+  for(const p of projects[start.dataset.module]||[]){
     const row=element('button',undefined,'project');
     const heading=element('span',undefined,'project-name');
     heading.append(element('span',p.title),element('span','↗'));
     const info=element('span',undefined,'facts');
+    const entry=element('div',undefined,'project-entry');
+    if(p.folder){
+      info.append(element('span',p.folder));
+      row.append(heading,info);
+      row.onclick=()=>send('papercut:'+p.key);
+      entry.append(row);
+      projectList.append(entry);
+      continue;
+    }
     const count=p.episodes===1?'1 episode':p.episodes+' episodes';
     const checks=p.checks===1?'1 to review':p.checks+' to review';
     // The running step names the number of recordings itself.
@@ -1113,7 +1123,6 @@ function listProjects(projects){
     else if(p.transcription)info.append(element('span',state,urgent?'coral':''));
     else if(p.checks)info.append(element('span',checks,'coral'));
     else info.append(element('span',state,urgent?'coral':''));
-    const entry=element('div',undefined,'project-entry');
     const remove=element('button','×','remove-project');
     remove.setAttribute('aria-label','Remove '+p.title+' from list');
     remove.title='Remove from list. Files stay on disk.';
@@ -1246,7 +1255,11 @@ window.addEventListener('keydown',e=>{
 });
 window.accept=(event,payload)=>{
   if(['openProjects','busy','data'].includes(event))leaveShelf();
-  if(event==='projects')listProjects(payload);
+  if(event==='projects'||event==='papercut'){
+    const name=event==='projects'?'audiomap':event;
+    projects[name]=payload;
+    if(start.dataset.module===name)listProjects();
+  }
   if(event==='openProjects')setAdding(false);
   if(event==='removed')offerUndo();
   if(event==='folderNeeded')showFolderHint();

@@ -24,5 +24,5 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 if [[ -f ../Credentials/oauth_client.json ]]; then cp ../Credentials/oauth_client.json "$app/Contents/Resources/google_client.json"; fi
 if [[ -f avmapper.icns ]]; then cp avmapper.icns "$app/Contents/Resources/"; fi
-swiftc -module-cache-path "$PWD/swiftcache" -O main.swift GoogleLogin.swift ProjectList.swift -o "$app/Contents/MacOS/avmapper"
+swiftc -module-cache-path "$PWD/swiftcache" -O main.swift GoogleLogin.swift ProjectList.swift Papercut.swift -o "$app/Contents/MacOS/avmapper"
 codesign --force --sign - "$app"
