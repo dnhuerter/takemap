@@ -32,7 +32,7 @@ import transcription
 import word_times
 import workers
 import workspace as workspace_scan
-from detection import (ANALYSIS_PYTHON, AUDIO_EXTENSIONS, FFMPEG, add_second_scripts, add_shows, chain_takes, confidence, describe, follow_script, group_sessions,
+from detection import (AUDIO_EXTENSIONS, FFMPEG, add_second_scripts, add_shows, chain_takes, confidence, describe, follow_script, group_sessions,
                        guess_person, learn, link_double_enders, multitrack_check, parse_name, remember, second_script, speakers, timeline_kind, tokenize_name,
                        track_key)
 from problems import announce_stop, notify_macos, warn
